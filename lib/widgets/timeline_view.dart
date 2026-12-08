@@ -18,8 +18,100 @@ class TimelineView extends StatefulWidget {
   State<TimelineView> createState() => _TimelineViewState();
 }
 
+class _TimelineOverlayItem {
+  final String key;
+  final String title;
+  final String kind; // 'audio', 'text', 'sticker'
+  final Color color;
+  final int startMs;
+  final int durationMs;
+  final dynamic data;
+
+  const _TimelineOverlayItem({
+    required this.key,
+    required this.title,
+    required this.kind,
+    required this.color,
+    required this.startMs,
+    required this.durationMs,
+    required this.data,
+  });
+}
+
 class _TimelineViewState extends State<TimelineView> {
   double _pixelsPerSecond = 35.0; // Zoom level
+  final ScrollController _scrollController = ScrollController();
+  bool _isSyncingScroll = false;
+
+  bool _isUserDraggingScroll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.provider.playheadNotifier.addListener(_onPlayheadChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.provider.playheadNotifier.removeListener(_onPlayheadChanged);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onPlayheadChanged() {
+    if (!_scrollController.hasClients || _isUserDraggingScroll) return;
+    // Only drive scroll programmatically during playback or explicit jump-to-start
+    if (!widget.provider.isPlaying && widget.provider.playheadNotifier.value != 0) return;
+
+    final targetOffset = (widget.provider.playheadNotifier.value / 1000.0) * _pixelsPerSecond;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final clamped = targetOffset.clamp(0.0, maxScroll);
+    if ((_scrollController.offset - clamped).abs() > 0.5) {
+      _isSyncingScroll = true;
+      _scrollController.jumpTo(clamped);
+      _isSyncingScroll = false;
+    }
+  }
+
+  List<_TimelineOverlayItem> _collectOverlayItems(dynamic project) {
+    final list = <_TimelineOverlayItem>[];
+    for (final a in project.audioTracks) {
+      list.add(_TimelineOverlayItem(
+        key: 'audio_${a.id}',
+        title: a.title,
+        kind: 'audio',
+        color: AppTheme.amberHandle,
+        startMs: a.startOnTimelineMs,
+        durationMs: a.durationMs,
+        data: a,
+      ));
+    }
+    for (final t in project.textLayers) {
+      list.add(_TimelineOverlayItem(
+        key: 'text_${t.id}',
+        title: t.text,
+        kind: 'text',
+        color: AppTheme.primaryLight,
+        startMs: t.startOnTimelineMs,
+        durationMs: t.durationMs,
+        data: t,
+      ));
+    }
+    for (final s in project.stickerLayers) {
+      final isFilePath = s.content.contains('/') || s.content.contains('\\');
+      final displayTitle = isFilePath ? 'PIP: ${s.content.split(RegExp(r'[/\\]')).last}' : s.content;
+      list.add(_TimelineOverlayItem(
+        key: 'sticker_${s.id}',
+        title: displayTitle,
+        kind: 'sticker',
+        color: AppTheme.emeraldGreen,
+        startMs: s.startOnTimelineMs,
+        durationMs: s.durationMs,
+        data: s,
+      ));
+    }
+    return list;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,312 +119,265 @@ class _TimelineViewState extends State<TimelineView> {
     if (project == null) return const SizedBox.shrink();
 
     final totalSeconds = (project.totalDurationMs / 1000).clamp(1.0, 600.0);
-    final timelineWidth = (totalSeconds * _pixelsPerSecond) + 300.0;
+    double actualClipsWidth = 0.0;
+    for (int i = 0; i < project.clips.length; i++) {
+      final w = ((project.clips[i].effectiveDurationMs / 1000) * _pixelsPerSecond).clamp(55.0, 1200.0);
+      actualClipsWidth += w + 4.0; // +4 for horizontal margin (2 each side)
+      if (i < project.clips.length - 1) actualClipsWidth += 26.0; // transition badge
+    }
+    final timelineWidth = actualClipsWidth > (totalSeconds * _pixelsPerSecond)
+        ? actualClipsWidth
+        : totalSeconds * _pixelsPerSecond;
+    final overlays = _collectOverlayItems(project);
+
+    String? effectiveActiveKey;
+    if (overlays.isNotEmpty) {
+      final requested = widget.provider.activeLayerKey;
+      if (requested != null && overlays.any((o) => o.key == requested)) {
+        effectiveActiveKey = requested;
+      } else {
+        effectiveActiveKey = overlays.last.key;
+      }
+    }
+
+    final collapsedItems = overlays.where((o) => o.key != effectiveActiveKey).toList();
+    final expandedItem = overlays.where((o) => o.key == effectiveActiveKey).firstOrNull;
+    final isOriginalMuted = widget.provider.selectedClip?.isMuted ?? false;
 
     return Container(
-      height: 230,
+      height: 158,
       decoration: const BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.background,
         border: Border(
-          top: BorderSide(color: AppTheme.stroke, width: 1.5),
+          top: BorderSide(color: AppTheme.stroke, width: 0.6),
         ),
       ),
       child: Column(
         children: [
-          // 1. Timeline Quick Tools Bar (Undo, Redo, Time, Split Here, Delete, Zoom, Add)
-          Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: const BoxDecoration(
-              color: AppTheme.surfaceElevated,
-              border: Border(bottom: BorderSide(color: AppTheme.stroke, width: 1)),
+          // 1. Center-Playhead Scrollable Multi-Track Timeline (YouCut style, VidCut dark theme)
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final halfWidth = constraints.maxWidth / 2;
+
+                return Stack(
+                  children: [
+                    NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (_isSyncingScroll || !_scrollController.hasClients) {
+                          return false;
+                        }
+                        if (notification is ScrollStartNotification && notification.dragDetails != null) {
+                          // User grabbed the timeline — pause playback so they can scrub immediately
+                          _isUserDraggingScroll = true;
+                          if (widget.provider.isPlaying) {
+                            widget.provider.pause();
+                          }
+                        } else if (notification is ScrollUpdateNotification && _isUserDraggingScroll) {
+                          final newMs = ((_scrollController.offset / _pixelsPerSecond) * 1000)
+                              .round()
+                              .clamp(0, project.totalDurationMs);
+                          widget.provider.scrubTo(newMs);
+                        } else if (notification is ScrollEndNotification && _isUserDraggingScroll) {
+                          _isUserDraggingScroll = false;
+                          final finalMs = ((_scrollController.offset / _pixelsPerSecond) * 1000)
+                              .round()
+                              .clamp(0, project.totalDurationMs);
+                          widget.provider.seekTo(finalMs);
+                        }
+                        return false;
+                      },
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        padding: EdgeInsets.symmetric(horizontal: halfWidth),
+                        child: SizedBox(
+                          width: timelineWidth,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              // A. Collapsed thin colored lines for inactive layers
+                              if (collapsedItems.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: collapsedItems
+                                        .map((item) => _buildCollapsedLine(item, timelineWidth))
+                                        .toList(),
+                                  ),
+                                ),
+
+                              // B. Single Expanded Active Secondary Layer (Audio / Text / Sticker)
+                              if (expandedItem != null) ...[
+                                SizedBox(
+                                  height: 28,
+                                  width: timelineWidth,
+                                  child: _buildExpandedOverlayBar(expandedItem, timelineWidth),
+                                ),
+                                const SizedBox(height: 6),
+                              ],
+
+                              // C. Main Video Track
+                              SizedBox(
+                                height: 46,
+                                width: timelineWidth,
+                                child: _buildVideoTrack(project),
+                              ),
+                              const SizedBox(height: 6),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // D. Fixed Center Vertical Red Playhead Needle
+                    Positioned(
+                      left: halfWidth - 1,
+                      top: 0,
+                      bottom: 0,
+                      width: 2,
+                      child: IgnorePointer(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.redPlayhead,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.redPlayhead.withOpacity(0.5),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // E. Left-pinned Mute Audio + Floating '+' Add Clip Button (YouCut style)
+                    Positioned(
+                      left: 6,
+                      bottom: 10,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onTap: () => widget.provider.toggleMuteClip(),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isOriginalMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                                    size: 16,
+                                    color: isOriginalMuted ? AppTheme.redPlayhead : Colors.white70,
+                                  ),
+                                  Text(
+                                    isOriginalMuted ? 'Muted' : 'Mute',
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      color: isOriginalMuted ? AppTheme.redPlayhead : Colors.white54,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          GestureDetector(
+                            onTap: widget.onAddClip,
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: AppTheme.primary,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.primary.withOpacity(0.45),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  // Undo button (Zero-fear editing)
-                  IconButton(
-                    icon: Icon(
-                      Icons.undo_rounded,
-                      size: 19,
-                      color: widget.provider.canUndo ? Colors.white : Colors.white24,
-                    ),
-                    tooltip: 'Undo',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: widget.provider.canUndo ? () => widget.provider.undo() : null,
-                  ),
+          ),
 
-                  // Redo button
-                  IconButton(
-                    icon: Icon(
-                      Icons.redo_rounded,
-                      size: 19,
-                      color: widget.provider.canRedo ? Colors.white : Colors.white24,
-                    ),
-                    tooltip: 'Redo',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: widget.provider.canRedo ? () => widget.provider.redo() : null,
+          // 2. Clean Bottom Time Footer (Centered elapsed time under center line, Right Total)
+          Container(
+            height: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            color: AppTheme.background,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _pixelsPerSecond = (_pixelsPerSecond - 8.0).clamp(18.0, 70.0);
+                          });
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(Icons.zoom_out, size: 14, color: Colors.white38),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _pixelsPerSecond = (_pixelsPerSecond + 8.0).clamp(18.0, 70.0);
+                          });
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(Icons.zoom_in, size: 14, color: Colors.white38),
+                        ),
+                      ),
+                    ],
                   ),
-
-                  const SizedBox(width: 4),
-
-                  // Current Playhead Time display
-                  Text(
-                    _formatTimeDisplay(widget.provider.currentTimeMs),
-                    style: const TextStyle(
-                      color: AppTheme.cyan,
-                      fontSize: 12,
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    ' / ${project.formattedDuration}',
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: widget.provider.playheadNotifier,
+                  builder: (context, timeMs, _) {
+                    return Text(
+                      _formatTimeDisplay(timeMs),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    );
+                  },
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Total ${project.formattedDuration}',
                     style: const TextStyle(
                       color: AppTheme.textMuted,
                       fontSize: 11,
                       fontFamily: 'monospace',
                     ),
                   ),
-
-                  const SizedBox(width: 14),
-
-                  // Big prominent "✂️ Split Here" Action Button (Zero confusion)
-                  GestureDetector(
-                    onTap: () {
-                      widget.provider.splitClipAtPlayhead();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Row(
-                            children: [
-                              Icon(Icons.check_circle, color: AppTheme.cyan, size: 16),
-                              SizedBox(width: 8),
-                              Text('Video split right at playhead!'),
-                            ],
-                          ),
-                          duration: Duration(milliseconds: 1000),
-                          backgroundColor: AppTheme.surfaceElevated,
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.primary.withOpacity(0.4),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.call_split_rounded, size: 13, color: Colors.white),
-                          SizedBox(width: 4),
-                          Text(
-                            'Split Here',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(width: 6),
-
-                  // 1-Tap Mute Video Sound Button
-                  GestureDetector(
-                    onTap: () {
-                      final isMuted = widget.provider.selectedClip?.isMuted ?? false;
-                      widget.provider.toggleMuteClip();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Row(
-                            children: [
-                              Icon(isMuted ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                                  color: AppTheme.cyan, size: 16),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(isMuted ? 'Original video audio restored' : 'Original video audio muted (0% volume)'),
-                              ),
-                            ],
-                          ),
-                          duration: const Duration(milliseconds: 1200),
-                          backgroundColor: AppTheme.surfaceElevated,
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: (widget.provider.selectedClip?.isMuted ?? false)
-                            ? AppTheme.pinkNeon.withOpacity(0.2)
-                            : AppTheme.surfaceCard,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: (widget.provider.selectedClip?.isMuted ?? false)
-                              ? AppTheme.pinkNeon
-                              : AppTheme.stroke,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            (widget.provider.selectedClip?.isMuted ?? false)
-                                ? Icons.volume_off_rounded
-                                : Icons.volume_up_rounded,
-                            size: 13,
-                            color: (widget.provider.selectedClip?.isMuted ?? false)
-                                ? AppTheme.pinkNeon
-                                : Colors.white,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            (widget.provider.selectedClip?.isMuted ?? false) ? 'Muted' : 'Mute',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: (widget.provider.selectedClip?.isMuted ?? false)
-                                  ? AppTheme.pinkNeon
-                                  : Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(width: 6),
-
-                  // Delete selected clip
-                  if (project.clips.length > 1)
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppTheme.redPlayhead),
-                      tooltip: 'Delete Selected Clip',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        widget.provider.removeClip(widget.provider.selectedClipIndex);
-                      },
-                    ),
-
-                  // Zoom Out
-                  IconButton(
-                    icon: const Icon(Icons.remove, size: 16, color: Colors.white70),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      setState(() {
-                        _pixelsPerSecond = (_pixelsPerSecond - 8.0).clamp(18.0, 70.0);
-                      });
-                    },
-                  ),
-
-                  // Zoom In
-                  IconButton(
-                    icon: const Icon(Icons.add, size: 16, color: Colors.white70),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      setState(() {
-                        _pixelsPerSecond = (_pixelsPerSecond + 8.0).clamp(18.0, 70.0);
-                      });
-                    },
-                  ),
-
-                  const SizedBox(width: 4),
-
-                  // Add Clip button
-                  InkWell(
-                    onTap: widget.onAddClip,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceCard,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.stroke, width: 1),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.add, size: 14, color: AppTheme.primaryLight),
-                          SizedBox(width: 4),
-                          Text(
-                            '+ Clip',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.primaryLight,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 2. Scrollable Multi-Track Timeline with Playhead
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: SizedBox(
-                width: timelineWidth,
-                child: Stack(
-                  children: [
-                    // A. Time Ruler Track
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: 24,
-                      child: _buildTimeRuler(totalSeconds),
-                    ),
-
-                    // B. Main Video Track
-                    Positioned(
-                      top: 26,
-                      left: 10,
-                      right: 0,
-                      height: 78,
-                      child: _buildVideoTrack(project),
-                    ),
-
-                    // C. Audio Track
-                    Positioned(
-                      top: 110,
-                      left: 10,
-                      right: 0,
-                      height: 38,
-                      child: _buildAudioTrack(project),
-                    ),
-
-                    // D. Text & Overlay Track
-                    Positioned(
-                      top: 154,
-                      left: 10,
-                      right: 0,
-                      height: 24,
-                      child: _buildOverlayTrack(project),
-                    ),
-
-                    // E. Playhead Needle (Draggable across the entire timeline)
-                    _buildPlayheadNeedle(project.totalDurationMs),
-                  ],
                 ),
-              ),
+              ],
             ),
           ),
         ],
@@ -340,31 +385,131 @@ class _TimelineViewState extends State<TimelineView> {
     );
   }
 
-  Widget _buildTimeRuler(double totalSec) {
-    final int stepSec = _pixelsPerSecond < 30 ? 2 : 1;
-    final int count = (totalSec / stepSec).ceil() + 2;
+  Widget _buildCollapsedLine(_TimelineOverlayItem item, double timelineWidth) {
+    final left = (item.startMs / 1000.0) * _pixelsPerSecond;
+    final width = ((item.durationMs / 1000.0) * _pixelsPerSecond).clamp(40.0, timelineWidth);
 
-    return Row(
-      children: List.generate(count, (index) {
-        final sec = index * stepSec;
-        return Container(
-          width: _pixelsPerSecond * stepSec,
-          padding: const EdgeInsets.only(left: 4, top: 4),
-          decoration: const BoxDecoration(
-            border: Border(
-              left: BorderSide(color: Colors.white24, width: 1),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => widget.provider.setActiveLayer(item.key),
+      child: Container(
+        height: 11,
+        width: timelineWidth,
+        alignment: Alignment.centerLeft,
+        child: Container(
+          margin: EdgeInsets.only(left: left.clamp(0.0, (timelineWidth - 40).clamp(0.0, timelineWidth))),
+          width: width,
+          height: 3.5,
+          decoration: BoxDecoration(
+            color: item.color,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExpandedOverlayBar(_TimelineOverlayItem item, double timelineWidth) {
+    final left = (item.startMs / 1000.0) * _pixelsPerSecond;
+    final width = ((item.durationMs / 1000.0) * _pixelsPerSecond).clamp(110.0, timelineWidth);
+
+    IconData icon = Icons.music_note_rounded;
+    if (item.kind == 'text') icon = Icons.title_rounded;
+    if (item.kind == 'sticker') icon = Icons.layers_rounded;
+
+    return Stack(
+      children: [
+        Positioned(
+          left: left.clamp(0.0, (timelineWidth - 110).clamp(0.0, timelineWidth)),
+          top: 0,
+          bottom: 0,
+          width: width,
+          child: GestureDetector(
+            onTap: () {
+              if (item.kind == 'text') {
+                showDialog(
+                  context: context,
+                  builder: (_) => TextEditorDialog(
+                    provider: widget.provider,
+                    existingLayer: item.data,
+                  ),
+                );
+              } else {
+                widget.provider.setActiveLayer(item.key);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: item.color.withOpacity(0.22),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: item.color, width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: 13, color: item.color),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  if (item.kind == 'audio') ...[
+                    InkWell(
+                      onTap: () => widget.provider.toggleMuteAudioTrack(item.data.id),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(
+                          item.data.isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                          size: 14,
+                          color: item.data.isMuted ? AppTheme.redPlayhead : Colors.white,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => widget.provider.setActiveTool('music'),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(Icons.swap_horiz_rounded, size: 14, color: AppTheme.cyan),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => widget.provider.removeAudioTrack(item.data.id),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        child: Icon(Icons.delete_outline_rounded, size: 14, color: AppTheme.redPlayhead),
+                      ),
+                    ),
+                  ] else if (item.kind == 'text') ...[
+                    InkWell(
+                      onTap: () => widget.provider.removeTextLayer(item.data.id),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        child: Icon(Icons.delete_outline_rounded, size: 14, color: AppTheme.redPlayhead),
+                      ),
+                    ),
+                  ] else if (item.kind == 'sticker') ...[
+                    InkWell(
+                      onTap: () => widget.provider.removeStickerLayer(item.data.id),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        child: Icon(Icons.delete_outline_rounded, size: 14, color: AppTheme.redPlayhead),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-          child: Text(
-            '${sec}s',
-            style: const TextStyle(
-              color: AppTheme.textMuted,
-              fontSize: 9,
-              fontFamily: 'monospace',
-            ),
-          ),
-        );
-      }),
+        ),
+      ],
     );
   }
 
@@ -381,7 +526,8 @@ class _TimelineViewState extends State<TimelineView> {
   }
 
   Widget _buildClipBlock(int index, dynamic clip) {
-    final isSelected = widget.provider.selectedClipIndex == index;
+    final isSelected = widget.provider.selectedAudioTrackId == null &&
+        widget.provider.selectedClipIndex == index;
     final width = ((clip.effectiveDurationMs / 1000) * _pixelsPerSecond).clamp(55.0, 1200.0);
 
     return GestureDetector(
@@ -495,89 +641,85 @@ class _TimelineViewState extends State<TimelineView> {
             // Clip details overlay
             Positioned(
               left: isSelected ? 22 : 8,
-              top: 6,
+              top: 5,
               right: isSelected ? 22 : 8,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    clip.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '${(clip.effectiveDurationMs / 1000).toStringAsFixed(1)}s',
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.cyan,
-                          ),
-                        ),
-                      ),
-                      if (clip.speed != 1.0) ...[
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primary.withOpacity(0.4),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '${clip.speed}x',
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
+              child: Text(
+                clip.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: Colors.white,
+                ),
               ),
             ),
 
-            // Beginner-friendly trim guidance cue
-            if (isSelected && width > 110)
-              Positioned(
-                bottom: 4,
-                left: 20,
-                right: 20,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+            // Duration, speed & trim cue row
+            Positioned(
+              left: isSelected ? 22 : 8,
+              right: isSelected ? 22 : 8,
+              bottom: 5,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.85),
+                      color: Colors.black54,
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppTheme.amberHandle.withOpacity(0.4), width: 0.8),
                     ),
-                    child: const Text(
-                      '◀ Drag to Trim ▶',
-                      style: TextStyle(
-                        fontSize: 8,
+                    child: Text(
+                      '${(clip.effectiveDurationMs / 1000).toStringAsFixed(1)}s',
+                      style: const TextStyle(
+                        fontSize: 8.5,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.amberHandle,
+                        color: AppTheme.cyan,
                       ),
                     ),
                   ),
-                ),
+                  if (clip.speed != 1.0) ...[
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withOpacity(0.4),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${clip.speed}x',
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (isSelected && width > 170)
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.85),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppTheme.amberHandle.withOpacity(0.4), width: 0.8),
+                        ),
+                        child: const Text(
+                          '◀ Drag to Trim ▶',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.amberHandle,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),
@@ -603,213 +745,6 @@ class _TimelineViewState extends State<TimelineView> {
           hasTransition ? clip.transition.icon : Icons.hourglass_empty,
           size: 11,
           color: Colors.white,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAudioTrack(dynamic project) {
-    if (project.audioTracks.isEmpty) {
-      return GestureDetector(
-        onTap: () => widget.provider.setActiveTool('music'),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppTheme.cyan.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: AppTheme.cyan.withOpacity(0.3), width: 1),
-          ),
-          child: const Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.add_circle_outline, size: 13, color: AppTheme.cyan),
-                SizedBox(width: 6),
-                Text(
-                  'Tap to Add Music or SFX 🎵',
-                  style: TextStyle(color: AppTheme.cyan, fontSize: 11, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final track = project.audioTracks.first;
-    final width = ((track.durationMs / 1000) * _pixelsPerSecond).clamp(100.0, 1800.0);
-
-    return GestureDetector(
-      onTap: () => widget.provider.setActiveTool('music'),
-      child: Container(
-        width: width,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppTheme.cyan.withOpacity(0.18),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppTheme.cyan.withOpacity(0.5), width: 1),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.music_note, size: 14, color: AppTheme.cyan),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                '${track.title} • ${track.artist}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: Colors.black45,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                '${(track.volume * 100).toInt()}%',
-                style: const TextStyle(fontSize: 9, color: AppTheme.cyan),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOverlayTrack(dynamic project) {
-    if (project.textLayers.isEmpty && project.stickerLayers.isEmpty) {
-      return GestureDetector(
-        onTap: () {
-          showDialog(
-            context: context,
-            builder: (_) => TextEditorDialog(provider: widget.provider),
-          );
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.04),
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: Colors.white12, width: 0.8),
-          ),
-          child: const Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.title, size: 11, color: AppTheme.textMuted),
-                SizedBox(width: 6),
-                Text(
-                  'Tap to Add Text / Subtitle 💬',
-                  style: TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      children: [
-        for (final text in project.textLayers)
-          GestureDetector(
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (_) => TextEditorDialog(
-                  provider: widget.provider,
-                  existingLayer: text,
-                ),
-              );
-            },
-            child: Container(
-              margin: const EdgeInsets.only(right: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withOpacity(0.35),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: AppTheme.primary, width: 0.8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.title, size: 10, color: Colors.white),
-                  const SizedBox(width: 4),
-                  Text(
-                    text.text,
-                    maxLines: 1,
-                    style: const TextStyle(fontSize: 9, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        for (final sticker in project.stickerLayers)
-          Container(
-            margin: const EdgeInsets.only(right: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppTheme.pinkNeon.withOpacity(0.35),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: AppTheme.pinkNeon, width: 0.8),
-            ),
-            child: Text(
-              sticker.content,
-              style: const TextStyle(fontSize: 9, color: Colors.white),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildPlayheadNeedle(int totalMs) {
-    final currentSec = widget.provider.currentTimeMs / 1000;
-    final xPosition = 10.0 + (currentSec * _pixelsPerSecond);
-
-    return Positioned(
-      left: xPosition - 8,
-      top: 0,
-      bottom: 0,
-      width: 16,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragUpdate: (details) {
-          final newX = xPosition + details.delta.dx;
-          final newSec = ((newX - 10.0) / _pixelsPerSecond).clamp(0.0, totalMs / 1000);
-          widget.provider.seekTo((newSec * 1000).toInt());
-        },
-        child: Column(
-          children: [
-            // Playhead triangle handle
-            Container(
-              width: 14,
-              height: 14,
-              decoration: const BoxDecoration(
-                color: AppTheme.redPlayhead,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.redPlayhead,
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: CircleAvatar(radius: 2, backgroundColor: Colors.white),
-              ),
-            ),
-            // Vertical needle line
-            Expanded(
-              child: Container(
-                width: 2,
-                color: AppTheme.redPlayhead,
-              ),
-            ),
-          ],
         ),
       ),
     );

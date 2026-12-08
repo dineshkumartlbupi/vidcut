@@ -14,25 +14,29 @@ class FilterSelectorSheet extends StatelessWidget {
     final activeFilterId = clip?.filterId ?? 'none';
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      color: AppTheme.surfaceElevated,
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
+      decoration: const BoxDecoration(
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: AppTheme.stroke)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.auto_fix_high, size: 18, color: AppTheme.cyan),
-                    SizedBox(width: 8),
+                    Icon(Icons.auto_fix_high, size: 17, color: AppTheme.cyan),
+                    SizedBox(width: 7),
                     Text(
-                      'Cinematic Filters & LUTs',
+                      'Filters & LUTs',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
@@ -40,18 +44,21 @@ class FilterSelectorSheet extends StatelessWidget {
                   ],
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Colors.white70),
+                  icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white70),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
                   onPressed: () => provider.setActiveTool('none'),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 105,
+            height: 82,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               itemCount: FilterPreset.all.length,
               itemBuilder: (context, index) {
                 final filter = FilterPreset.all[index];
@@ -62,43 +69,43 @@ class FilterSelectorSheet extends StatelessWidget {
                     provider.setClipFilter(provider.selectedClipIndex, filter.id);
                   },
                   child: Container(
-                    width: 78,
-                    margin: const EdgeInsets.symmetric(horizontal: 5),
+                    width: 64,
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
                     child: Column(
                       children: [
                         Container(
-                          width: 60,
-                          height: 60,
+                          width: 50,
+                          height: 50,
                           decoration: BoxDecoration(
                             color: filter.previewColor,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(11),
                             border: Border.all(
                               color: isSelected ? Colors.white : Colors.transparent,
-                              width: isSelected ? 3 : 1,
+                              width: isSelected ? 2.5 : 1,
                             ),
                             boxShadow: isSelected
                                 ? [
                                     BoxShadow(
-                                      color: filter.previewColor.withOpacity(0.6),
-                                      blurRadius: 10,
+                                      color: filter.previewColor.withOpacity(0.5),
+                                      blurRadius: 8,
                                     ),
                                   ]
                                 : null,
                           ),
                           child: Center(
                             child: isSelected
-                                ? const Icon(Icons.check_circle, color: Colors.white, size: 24)
+                                ? const Icon(Icons.check_circle, color: Colors.white, size: 20)
                                 : null,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 5),
                         Text(
                           filter.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                             color: isSelected ? Colors.white : AppTheme.textSecondary,
                           ),

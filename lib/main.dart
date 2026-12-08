@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
 import 'state/editor_provider.dart';
-import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +38,7 @@ class VidCutApp extends StatelessWidget {
       title: 'VidCut',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const HomeScreen(),
+      home: const SplashScreen(),
     );
   }
 }

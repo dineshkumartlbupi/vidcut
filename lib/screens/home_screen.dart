@@ -24,160 +24,111 @@ class HomeScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 48,
+        centerTitle: false,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(6),
+              width: 26,
+              height: 26,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [AppTheme.primary, AppTheme.cyan],
                 ),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(7),
               ),
-              child: const Icon(Icons.movie_creation_rounded, size: 20, color: Colors.white),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'VidCut',
-              style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
+              child: const Icon(Icons.movie_creation_rounded, size: 15, color: Colors.white),
             ),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                gradient: AppTheme.accentGradient,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Text(
-                'PRO FREE',
-                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white),
-              ),
+            const Text(
+              'VidCut',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 0.3),
             ),
           ],
         ),
         actions: [
-          // Beginner's Quick Guide pill
-          GestureDetector(
-            onTap: () => _showQuickGuide(context),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.primaryLight, width: 1),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.lightbulb_outline, size: 14, color: AppTheme.cyan),
-                  SizedBox(width: 4),
-                  Text(
-                    'Easy Guide',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
+          IconButton(
+            icon: const Icon(Icons.help_outline_rounded, size: 20, color: Colors.white70),
+            tooltip: 'Quick Guide',
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            constraints: const BoxConstraints(),
+            onPressed: () => _showQuickGuide(context),
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined, color: Colors.white70),
+            icon: const Icon(Icons.settings_outlined, size: 20, color: Colors.white70),
+            tooltip: 'Settings',
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            constraints: const BoxConstraints(),
             onPressed: () => _showSettings(context),
           ),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Beginner 3-Step "No Learning Curve" Helper Banner
-            _buildBeginnerGuideBanner(context),
-
-            const SizedBox(height: 18),
-
-            // 2. Hero "New Project" Action Card
+            // 1. New Project & Quick Actions
             _buildNewProjectHero(context, provider),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
-            // 3. "1-Tap Viral Reel Themes" (Zero-effort instant creation)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.auto_awesome, size: 18, color: AppTheme.primaryLight),
-                    SizedBox(width: 8),
-                    Text(
-                      '1-Tap Viral Reel Presets',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppTheme.emeraldGreen.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'ZERO EFFORT',
-                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.emeraldGreen),
-                  ),
-                ),
-              ],
+            // 2. Reel Presets
+            const Text(
+              'Reel Presets',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _buildViralThemesCarousel(context, provider),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
 
-            // 4. Quick Studio Tools
+            // 3. Quick Tools
             const Text(
-              'Quick Studio Tools',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+              'Tools',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _buildQuickToolsRow(context, provider),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
 
-            // 5. Stock Clips Showcase
+            // 4. Stock Clips
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Explore Ready Clips',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  'Stock Clips',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
                 ),
                 Text(
-                  '${SampleAssets.stockVideos.length} Stock Clips',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.cyan, fontWeight: FontWeight.bold),
+                  '${SampleAssets.stockVideos.length} Clips',
+                  style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _buildStockClipsCarousel(context, provider),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 16),
 
-            // 6. Draft Projects
+            // 5. Draft Projects
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'My Draft Projects',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  'My Projects',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
                 ),
                 Text(
                   '${projects.length} Saved',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             if (projects.isEmpty)
               _buildEmptyProjectsCard(context)
@@ -191,51 +142,7 @@ class HomeScreen extends StatelessWidget {
                 },
               ),
 
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBeginnerGuideBanner(BuildContext context) {
-    return GestureDetector(
-      onTap: () => _showQuickGuide(context),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceCard,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.cyan.withOpacity(0.3), width: 1),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppTheme.cyan.withOpacity(0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.flash_on_rounded, size: 16, color: AppTheme.cyan),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Edit in 3 Simple Steps',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                  Text(
-                    '1. Choose video → 2. Add Filter & Beat → 3. Export 4K',
-                    style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, size: 18, color: AppTheme.textMuted),
+            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -243,121 +150,158 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildNewProjectHero(BuildContext context, EditorProvider provider) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF3B0764), Color(0xFF1E1B4B), Color(0xFF0F172A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppTheme.primary.withOpacity(0.6), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary.withOpacity(0.3),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.cyan.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.cyan.withOpacity(0.4)),
+    return Column(
+      children: [
+        // Primary New Project card (CapCut / VN style)
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
+              );
+            },
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF7C3AED), Color(0xFF5B21B6)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                child: const Text(
-                  'PRO REEL ENGINE',
-                  style: TextStyle(color: AppTheme.cyan, fontSize: 10, fontWeight: FontWeight.w800),
-                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withOpacity(0.12)),
               ),
-              const Spacer(),
-              const Icon(Icons.auto_awesome, color: AppTheme.cyan, size: 20),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Create Viral Reel in Seconds',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'No learning required. Pick your video, tap a cinematic filter, add trending beats, and export in crystal-clear 4K.',
-            style: TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.4),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.add_rounded, size: 22),
-              label: const Text(
-                'Start New Video Project',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'New Project',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: 1),
+                        Text(
+                          'Edit videos, photos & reels',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white70),
+                ],
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                elevation: 6,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
-                );
-              },
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.photo_library_rounded, size: 14, color: AppTheme.pinkNeon),
-                  label: const Text('📸 Photos to Reel', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppTheme.pinkNeon.withOpacity(0.5)),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () {
+        ),
+        const SizedBox(height: 8),
+        // Secondary quick actions
+        Row(
+          children: [
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(11),
+                  onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
                     );
                   },
+                  child: Ink(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceCard,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.stroke),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.photo_library_outlined, size: 15, color: AppTheme.pinkNeon),
+                          SizedBox(width: 6),
+                          Text(
+                            'Photos to Reel',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.music_video_rounded, size: 14, color: AppTheme.cyan),
-                  label: const Text('🎵 Extract Audio', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppTheme.cyan.withOpacity(0.5)),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () {
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(11),
+                  onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
                     );
                   },
+                  child: Ink(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceCard,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.stroke),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.audiotrack_outlined, size: 15, color: AppTheme.cyan),
+                          SizedBox(width: 6),
+                          Text(
+                            'Extract Audio',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -402,7 +346,7 @@ class HomeScreen extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 160,
+      height: 112,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -470,17 +414,14 @@ class HomeScreen extends StatelessWidget {
               }
             },
             child: Container(
-              width: 180,
-              margin: const EdgeInsets.only(right: 12),
+              width: 128,
+              margin: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: themeColor.withOpacity(0.6), width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: themeColor.withOpacity(0.2),
-                    blurRadius: 10,
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(10),
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: themeColor.withOpacity(0.65), width: 1.2),
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
@@ -490,31 +431,16 @@ class HomeScreen extends StatelessWidget {
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.black54, Colors.transparent, Colors.black.withOpacity(0.9)],
+                        colors: [Colors.transparent, Colors.black.withOpacity(0.88)],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                       ),
                     ),
                   ),
                   Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: themeColor,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        '1-TAP READY',
-                        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 10,
-                    left: 10,
-                    right: 10,
+                    bottom: 7,
+                    left: 7,
+                    right: 7,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -522,13 +448,13 @@ class HomeScreen extends StatelessWidget {
                           t['title'] as String,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         Text(
                           t['subtitle'] as String,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
+                          style: const TextStyle(fontSize: 9, color: AppTheme.textSecondary),
                         ),
                       ],
                     ),
@@ -561,20 +487,23 @@ class HomeScreen extends StatelessWidget {
               );
             },
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceCard,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppTheme.stroke),
               ),
               child: Column(
                 children: [
-                  Icon(tool['icon'] as IconData, color: tool['color'] as Color, size: 22),
-                  const SizedBox(height: 8),
+                  Icon(tool['icon'] as IconData, color: tool['color'] as Color, size: 17),
+                  const SizedBox(height: 4),
                   Text(
                     tool['name'] as String,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: Colors.white),
                   ),
                 ],
               ),
@@ -587,7 +516,7 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildStockClipsCarousel(BuildContext context, EditorProvider provider) {
     return SizedBox(
-      height: 140,
+      height: 94,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -611,10 +540,13 @@ class HomeScreen extends StatelessWidget {
               }
             },
             child: Container(
-              width: 170,
-              margin: const EdgeInsets.only(right: 12),
+              width: 118,
+              margin: const EdgeInsets.only(right: 8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppTheme.stroke),
               ),
               clipBehavior: Clip.antiAlias,
@@ -635,24 +567,24 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    top: 8,
-                    left: 8,
+                    top: 6,
+                    left: 6,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
                         color: Colors.black54,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         clip.category,
-                        style: const TextStyle(color: AppTheme.cyan, fontSize: 9, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: AppTheme.cyan, fontSize: 8.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
                   Positioned(
-                    bottom: 8,
-                    left: 8,
-                    right: 8,
+                    bottom: 6,
+                    left: 6,
+                    right: 6,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -660,11 +592,11 @@ class HomeScreen extends StatelessWidget {
                           clip.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         Text(
                           clip.durationStr,
-                          style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
+                          style: const TextStyle(fontSize: 9.5, color: AppTheme.textMuted),
                         ),
                       ],
                     ),
@@ -680,42 +612,14 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildProjectItem(BuildContext context, EditorProvider provider, VideoProject project) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
         color: AppTheme.surfaceCard,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.stroke),
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(10),
-        leading: Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: project.thumbnailUrl.isNotEmpty
-              ? CachedNetworkImage(imageUrl: project.thumbnailUrl, fit: BoxFit.cover)
-              : const Center(child: Icon(Icons.movie_outlined, color: Colors.white38)),
-        ),
-        title: Text(
-          project.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
-        ),
-        subtitle: Text(
-          '${project.aspectRatio.name} • ${project.formattedDuration} • ${project.clips.length} Clips',
-          style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.more_vert, color: Colors.white70),
-          onPressed: () {
-            _showProjectOptions(context, provider, project);
-          },
-        ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
         onTap: () async {
           await provider.openProject(project);
           if (context.mounted) {
@@ -725,32 +629,81 @@ class HomeScreen extends StatelessWidget {
             );
           }
         },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: project.thumbnailUrl.isNotEmpty
+                    ? CachedNetworkImage(imageUrl: project.thumbnailUrl, fit: BoxFit.cover)
+                    : const Center(child: Icon(Icons.movie_outlined, size: 16, color: Colors.white38)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      project.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${project.aspectRatio.name} • ${project.formattedDuration} • ${project.clips.length} Clips',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 9.5, color: AppTheme.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.more_vert, size: 16, color: Colors.white70),
+                padding: const EdgeInsets.all(4),
+                constraints: const BoxConstraints(),
+                onPressed: () {
+                  _showProjectOptions(context, provider, project);
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildEmptyProjectsCard(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.surfaceCard,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.stroke),
       ),
       child: const Center(
         child: Column(
           children: [
-            Icon(Icons.video_library_outlined, size: 40, color: AppTheme.textMuted),
-            SizedBox(height: 10),
+            Icon(Icons.video_library_outlined, size: 30, color: AppTheme.textMuted),
+            SizedBox(height: 8),
             Text(
               'No projects yet',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white),
             ),
-            SizedBox(height: 4),
+            SizedBox(height: 3),
             Text(
               'Tap Start New Project or choose a 1-Tap Theme above to begin!',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+              style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
             ),
           ],
         ),
@@ -765,8 +718,8 @@ class HomeScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -774,15 +727,21 @@ class HomeScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.auto_awesome, color: AppTheme.cyan, size: 22),
-                        SizedBox(width: 8),
-                        Text(
-                          'Quick Editing Guide',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                      ],
+                    const Expanded(
+                      child: Row(
+                        children: [
+                          Icon(Icons.auto_awesome, color: AppTheme.cyan, size: 20),
+                          SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Quick Editing Guide',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.white70),

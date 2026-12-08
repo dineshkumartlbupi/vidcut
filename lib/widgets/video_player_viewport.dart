@@ -191,84 +191,11 @@ class VideoPlayerViewport extends StatelessWidget {
                 );
               }),
 
-              // 4. Center Play/Pause Touch Overlay
+              // 4. Tap anywhere on video to Play/Pause (clean unobstructed preview)
               Positioned.fill(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: provider.togglePlay,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
-                      opacity: provider.isPlaying ? 0.0 : 1.0,
-                      child: Center(
-                        child: Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            color: Colors.black54,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white30, width: 1.5),
-                          ),
-                          child: const Icon(
-                            Icons.play_arrow_rounded,
-                            color: Colors.white,
-                            size: 36,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              // 5. Watermark Badge / Quality Indicator
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.65),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.movie_creation_outlined, size: 12, color: AppTheme.cyan),
-                      const SizedBox(width: 4),
-                      Text(
-                        project.aspectRatio.name,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // 6. Timecode Pill
-              Positioned(
-                bottom: 10,
-                right: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.75),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    _formatTimecode(provider.currentTimeMs, project.totalDurationMs),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: provider.togglePlay,
                 ),
               ),
             ],
@@ -354,11 +281,5 @@ class VideoPlayerViewport extends StatelessWidget {
       color: AppTheme.surfaceCard,
       child: const Center(child: Icon(Icons.movie_outlined, color: Colors.white24, size: 48)),
     );
-  }
-
-  String _formatTimecode(int currentMs, int totalMs) {
-    final curSec = (currentMs / 1000).toStringAsFixed(1);
-    final totSec = (totalMs / 1000).toStringAsFixed(1);
-    return '${curSec}s / ${totSec}s';
   }
 }

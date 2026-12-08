@@ -37,37 +37,56 @@ class _AudioPickerSheetState extends State<AudioPickerSheet> with SingleTickerPr
     final isMuted = clip?.isMuted ?? false;
     final videoVolume = clip?.volume ?? 1.0;
 
+    final maxSheetHeight = (MediaQuery.of(context).size.height * 0.40).clamp(250.0, 340.0);
+
     return Container(
-      height: 480,
+      height: maxSheetHeight,
       decoration: const BoxDecoration(
         color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(top: BorderSide(color: AppTheme.stroke)),
       ),
       child: Column(
         children: [
-          // Header
+          // Drag handle + Header
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            padding: const EdgeInsets.fromLTRB(16, 6, 8, 2),
+            child: Column(
               children: [
-                const Row(
+                Container(
+                  width: 34,
+                  height: 3.5,
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(Icons.library_music_rounded, color: AppTheme.cyan, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'Audio & Music Studio',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                    const Row(
+                      children: [
+                        Icon(Icons.library_music_rounded, color: AppTheme.cyan, size: 17),
+                        SizedBox(width: 7),
+                        Text(
+                          'Audio & Music',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => widget.provider.setActiveTool('none'),
                     ),
                   ],
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70),
-                  onPressed: () => widget.provider.setActiveTool('none'),
                 ),
               ],
             ),
@@ -75,68 +94,88 @@ class _AudioPickerSheetState extends State<AudioPickerSheet> with SingleTickerPr
 
           // Original Video Audio Mixing Bar
           Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             decoration: BoxDecoration(
               color: AppTheme.surfaceCard,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: AppTheme.stroke),
             ),
             child: Row(
               children: [
-                IconButton(
-                  icon: Icon(
-                    isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                    color: isMuted ? AppTheme.redPlayhead : AppTheme.cyan,
-                    size: 20,
-                  ),
-                  onPressed: () {
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
                     widget.provider.updateClipVolume(
                       widget.provider.selectedClipIndex,
                       videoVolume,
                       !isMuted,
                     );
                   },
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  'Original Video:',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
-                ),
-                Expanded(
-                  child: Slider(
-                    value: isMuted ? 0.0 : videoVolume.clamp(0.0, 2.0),
-                    min: 0.0,
-                    max: 2.0,
-                    divisions: 20,
-                    onChanged: (val) {
-                      widget.provider.updateClipVolume(
-                        widget.provider.selectedClipIndex,
-                        val,
-                        val == 0.0,
-                      );
-                    },
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                      color: isMuted ? AppTheme.redPlayhead : AppTheme.cyan,
+                      size: 18,
+                    ),
                   ),
                 ),
-                Text(
-                  isMuted ? 'Muted' : '${(videoVolume * 100).toInt()}%',
-                  style: const TextStyle(fontSize: 11, color: AppTheme.cyan, fontWeight: FontWeight.bold),
+                const SizedBox(width: 6),
+                const Text(
+                  'Original',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+                Expanded(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 3,
+                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                    ),
+                    child: Slider(
+                      value: isMuted ? 0.0 : videoVolume.clamp(0.0, 2.0),
+                      min: 0.0,
+                      max: 2.0,
+                      divisions: 20,
+                      onChanged: (val) {
+                        widget.provider.updateClipVolume(
+                          widget.provider.selectedClipIndex,
+                          val,
+                          val == 0.0,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 38,
+                  child: Text(
+                    isMuted ? 'Muted' : '${(videoVolume * 100).toInt()}%',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontSize: 11, color: AppTheme.cyan, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
           ),
 
           // Tabs
-          TabBar(
-            controller: _tabController,
-            indicatorColor: AppTheme.primary,
-            indicatorWeight: 3,
-            labelColor: Colors.white,
-            unselectedLabelColor: AppTheme.textMuted,
-            tabs: const [
-              Tab(text: 'Royalty-Free Tracks'),
-              Tab(text: 'Sound Effects (SFX)'),
-            ],
+          SizedBox(
+            height: 34,
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: AppTheme.primary,
+              indicatorWeight: 2.5,
+              labelColor: Colors.white,
+              unselectedLabelColor: AppTheme.textMuted,
+              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+              tabs: const [
+                Tab(text: 'Royalty-Free Tracks'),
+                Tab(text: 'Sound Effects (SFX)'),
+              ],
+            ),
           ),
 
           // Tab views
@@ -155,36 +194,56 @@ class _AudioPickerSheetState extends State<AudioPickerSheet> with SingleTickerPr
 
           // Action Buttons: Extract Audio & Import Custom Audio
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
             child: Row(
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 42,
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.music_video_rounded, size: 16),
-                      label: const Text('Extract from Video', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    height: 36,
+                    child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.cyan,
                         foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                       ),
                       onPressed: _extractAudioFromGalleryVideo,
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.music_video_rounded, size: 15),
+                            SizedBox(width: 5),
+                            Text('Extract from Video', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: SizedBox(
-                    height: 42,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.file_upload_outlined, size: 16, color: AppTheme.primaryLight),
-                      label: const Text('Import MP3', style: TextStyle(color: Colors.white, fontSize: 12)),
+                    height: 36,
+                    child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppTheme.primary, width: 1.2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                       ),
                       onPressed: _pickCustomAudio,
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.file_upload_outlined, size: 15, color: AppTheme.primaryLight),
+                            SizedBox(width: 5),
+                            Text('Import MP3', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -198,66 +257,86 @@ class _AudioPickerSheetState extends State<AudioPickerSheet> with SingleTickerPr
 
   Widget _buildMusicList() {
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       itemCount: SampleAssets.musicTracks.length,
       itemBuilder: (context, index) {
         final track = SampleAssets.musicTracks[index];
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 8),
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: AppTheme.surfaceCard,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppTheme.strokeLight, width: 0.8),
           ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            leading: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(8),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.music_note, color: AppTheme.primaryLight, size: 18),
               ),
-              child: const Icon(Icons.music_note, color: AppTheme.primaryLight, size: 20),
-            ),
-            title: Text(
-              track.title,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
-            ),
-            subtitle: Text(
-              '${track.artist} • ${track.category} • ${track.durationStr}',
-              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
-            ),
-            trailing: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                minimumSize: const Size(60, 32),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.white),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '${track.artist} • ${track.category} • ${track.durationStr}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                    ),
+                  ],
+                ),
               ),
-              onPressed: () {
-                widget.provider.addAudioTrack(
-                  AudioTrack(
-                    id: const Uuid().v4(),
-                    title: track.title,
-                    artist: track.artist,
-                    audioUrl: track.audioUrl,
-                    durationMs: (track.durationSeconds * 1000).toInt(),
-                    startOnTimelineMs: widget.provider.currentTimeMs,
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 28,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(52, 28),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                   ),
-                );
-                widget.provider.setActiveTool('none');
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Added "${track.title}" to audio track'),
-                    backgroundColor: AppTheme.emeraldGreen,
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
-              },
-              child: const Text('Add', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            ),
+                  onPressed: () {
+                    widget.provider.addAudioTrack(
+                      AudioTrack(
+                        id: const Uuid().v4(),
+                        title: track.title,
+                        artist: track.artist,
+                        audioUrl: track.audioUrl,
+                        durationMs: (track.durationSeconds * 1000).toInt(),
+                        startOnTimelineMs: widget.provider.currentTimeMs,
+                      ),
+                    );
+                    widget.provider.setActiveTool('none');
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Added "${track.title}" to audio track'),
+                        backgroundColor: AppTheme.emeraldGreen,
+                        duration: const Duration(seconds: 1),
+                      ),
+                    );
+                  },
+                  child: const Text('Add', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -266,12 +345,12 @@ class _AudioPickerSheetState extends State<AudioPickerSheet> with SingleTickerPr
 
   Widget _buildSfxList() {
     return GridView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 2.2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
+        childAspectRatio: 2.5,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
       ),
       itemCount: SampleAssets.soundEffects.length,
       itemBuilder: (context, index) {

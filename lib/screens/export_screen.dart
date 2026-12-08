@@ -49,17 +49,22 @@ class _ExportScreenState extends State<ExportScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Export & Share Video'),
+        toolbarHeight: 48,
+        centerTitle: false,
+        title: const Text(
+          'Export Video',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
         leading: _isExporting
             ? const SizedBox.shrink()
             : IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new, size: 17),
                 onPressed: () => Navigator.pop(context),
               ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           physics: const BouncingScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,6 +82,46 @@ class _ExportScreenState extends State<ExportScreen> {
     );
   }
 
+  void _showRenameDialog(dynamic project) {
+    final controller = TextEditingController(text: project.name);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceElevated,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: const Text('Rename Video', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white, fontSize: 14),
+          decoration: const InputDecoration(
+            hintText: 'Enter video title...',
+            hintStyle: TextStyle(color: AppTheme.textMuted),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppTheme.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final newName = controller.text.trim();
+              if (newName.isNotEmpty) {
+                setState(() {
+                  project.name = newName;
+                });
+                context.read<EditorProvider>().saveCurrentProject();
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildConfigView(dynamic project) {
     final durationMin = (project.totalDurationMs / 60000);
     final approxMb = (_selectedResolution.approxMbPerMin * (durationMin > 0.1 ? durationMin : 0.2)).round();
@@ -84,41 +129,121 @@ class _ExportScreenState extends State<ExportScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Project Overview Card
+        // Project Overview Card (Tap or edit icon to rename video title)
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _showRenameDialog(project),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceCard,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.stroke),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [AppTheme.primary, AppTheme.cyan]),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        project.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Colors.white),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${project.formattedDuration} • ${project.clips.length} Clips • ${project.aspectRatio.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.edit_rounded, size: 16, color: AppTheme.primaryLight),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        // Compact Free Pro / No Watermark strip
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: AppTheme.surfaceCard,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.stroke),
+            gradient: LinearGradient(
+              colors: [
+                AppTheme.primary.withOpacity(0.18),
+                AppTheme.pinkNeon.withOpacity(0.12),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppTheme.pinkNeon.withOpacity(0.35)),
           ),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [AppTheme.primary, AppTheme.cyan]),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 28),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const Expanded(
+                child: Row(
                   children: [
-                    Text(
-                      project.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                    Icon(Icons.verified_rounded, size: 14, color: AppTheme.pinkNeon),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '4K 60FPS • PRO FREE',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.pinkNeon,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 4),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.emeraldGreen.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.check, size: 10, color: AppTheme.emeraldGreen),
+                    SizedBox(width: 3),
                     Text(
-                      '${project.formattedDuration} • ${project.clips.length} Clips • ${project.aspectRatio.name} Aspect',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      'NO WATERMARK',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.emeraldGreen,
+                      ),
                     ),
                   ],
                 ),
@@ -127,231 +252,218 @@ class _ExportScreenState extends State<ExportScreen> {
           ),
         ),
 
-        const SizedBox(height: 16),
-
-        // 100% Free Pro VIP Banner (No Watermark + 4K 60FPS)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppTheme.primary.withOpacity(0.2),
-                AppTheme.pinkNeon.withOpacity(0.15),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.pinkNeon.withOpacity(0.4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Row(
-                      children: [
-                        Icon(Icons.verified_rounded, size: 16, color: AppTheme.pinkNeon),
-                        SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'PRO UNLOCKED • FREE',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              color: AppTheme.pinkNeon,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppTheme.emeraldGreen.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.check, size: 11, color: AppTheme.emeraldGreen),
-                        SizedBox(width: 3),
-                        Text(
-                          'NO WATERMARK',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.emeraldGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Full 4K Ultra HD 60FPS rendering, zero brand watermarks, and high-bitrate studio audio with no subscription fees.',
-                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, height: 1.3),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
 
         // Resolution Selector
         const Text(
           'Export Resolution',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
 
         ...ExportResolution.values.map((res) {
           final isSelected = res == _selectedResolution;
           return Container(
-            margin: const EdgeInsets.only(bottom: 10),
+            margin: const EdgeInsets.only(bottom: 7),
             decoration: BoxDecoration(
-              color: isSelected ? AppTheme.primary.withOpacity(0.18) : AppTheme.surfaceCard,
-              borderRadius: BorderRadius.circular(14),
+              color: isSelected ? AppTheme.primary.withOpacity(0.16) : AppTheme.surfaceCard,
+              borderRadius: BorderRadius.circular(11),
               border: Border.all(
                 color: isSelected ? AppTheme.primary : AppTheme.stroke,
-                width: isSelected ? 2 : 1,
+                width: isSelected ? 1.5 : 1,
               ),
             ),
-            child: Material(
-              color: Colors.transparent,
-              child: RadioListTile<ExportResolution>(
-                value: res,
-                groupValue: _selectedResolution,
-                activeColor: AppTheme.primaryLight,
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedResolution = val);
-                },
-                title: Row(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(11),
+              onTap: () => setState(() => _selectedResolution = res),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                child: Row(
                   children: [
-                    Text(
-                      res.label,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: isSelected ? Colors.white : AppTheme.textPrimary,
+                    Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected ? AppTheme.primaryLight : AppTheme.textMuted,
+                          width: 1.8,
+                        ),
+                      ),
+                      child: isSelected
+                          ? Center(
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppTheme.primaryLight,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                res.label,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                  color: isSelected ? Colors.white : AppTheme.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              if (res == ExportResolution.res1080p)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.cyan.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: const Text(
+                                    'RECOMMENDED',
+                                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: AppTheme.cyan),
+                                  ),
+                                ),
+                              if (res == ExportResolution.res4k)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.amberHandle.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: const Text(
+                                    'ULTRA HD',
+                                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: AppTheme.amberHandle),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            '${res.name} • ${res.width}x${res.height}',
+                            style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    if (res == ExportResolution.res1080p)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppTheme.cyan.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'RECOMMENDED',
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.cyan),
-                        ),
-                      ),
-                    if (res == ExportResolution.res4k)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppTheme.amberHandle.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'ULTRA HD',
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.amberHandle),
-                        ),
-                      ),
                   ],
-                ),
-                subtitle: Text(
-                  '${res.name} • ${res.width}x${res.height}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                 ),
               ),
             ),
           );
         }),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         // Frame Rate Selector
         const Text(
           'Frame Rate (FPS)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
-              child: ChoiceChip(
-                label: const Center(child: Text('30 FPS (Standard)')),
-                selected: _fps == 30,
-                selectedColor: AppTheme.primary,
-                backgroundColor: AppTheme.surfaceCard,
-                labelStyle: TextStyle(
-                  color: _fps == 30 ? Colors.white : AppTheme.textSecondary,
-                  fontWeight: FontWeight.bold,
+              child: GestureDetector(
+                onTap: () => setState(() => _fps = 30),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: _fps == 30 ? AppTheme.primary : AppTheme.surfaceCard,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: _fps == 30 ? AppTheme.primaryLight : AppTheme.stroke),
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '30 FPS • Standard',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _fps == 30 ? Colors.white : AppTheme.textSecondary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                onSelected: (_) => setState(() => _fps = 30),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Expanded(
-              child: ChoiceChip(
-                label: const Center(child: Text('60 FPS (Ultra Smooth)')),
-                selected: _fps == 60,
-                selectedColor: AppTheme.primary,
-                backgroundColor: AppTheme.surfaceCard,
-                labelStyle: TextStyle(
-                  color: _fps == 60 ? Colors.white : AppTheme.textSecondary,
-                  fontWeight: FontWeight.bold,
+              child: GestureDetector(
+                onTap: () => setState(() => _fps = 60),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: _fps == 60 ? AppTheme.primary : AppTheme.surfaceCard,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: _fps == 60 ? AppTheme.primaryLight : AppTheme.stroke),
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '60 FPS • Smooth',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _fps == 60 ? Colors.white : AppTheme.textSecondary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                onSelected: (_) => setState(() => _fps = 60),
               ),
             ),
           ],
         ),
 
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
 
         // File estimate summary
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.04),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: Colors.white12),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Estimated File Size:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+              const Text('Estimated File Size:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11.5)),
               Text(
                 '~$approxMb MB (MP4)',
-                style: const TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.bold, fontSize: 14),
+                style: const TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.bold, fontSize: 12.5),
               ),
             ],
           ),
         ),
 
-        const SizedBox(height: 28),
+        const SizedBox(height: 16),
 
         // Export Button
         SizedBox(
           width: double.infinity,
-          height: 52,
+          height: 44,
           child: ElevatedButton.icon(
-            icon: const Icon(Icons.auto_awesome, size: 20),
+            icon: const Icon(Icons.file_download_outlined, size: 18),
             label: Text(
-              'Render ${_selectedResolution.label} Video Now ✨',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              'Export ${_selectedResolution.label} Video',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            ),
+            style: ElevatedButton.styleFrom(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
             ),
             onPressed: () => _startExport(project),
           ),

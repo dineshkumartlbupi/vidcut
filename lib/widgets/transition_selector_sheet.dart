@@ -14,8 +14,12 @@ class TransitionSelectorSheet extends StatelessWidget {
     final currentTransition = selectedClip?.transition ?? VideoTransitionType.none;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      color: AppTheme.surfaceElevated,
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: const BoxDecoration(
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: AppTheme.stroke)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -23,42 +27,30 @@ class TransitionSelectorSheet extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
+              const Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.accentGradient,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text(
-                      'PRO FREE',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Transitions & Cut FX',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  Icon(Icons.auto_awesome_motion_rounded, size: 17, color: AppTheme.cyan),
+                  SizedBox(width: 7),
+                  Text(
+                    'Transitions',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ],
               ),
               IconButton(
-                icon: const Icon(Icons.close, size: 20, color: Colors.white70),
+                icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white70),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
                 onPressed: () => provider.setActiveTool('none'),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Seamlessly blend spliced clips together with cinematic transitions:',
-            style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
 
           // Horizontal Transition Cards
           SizedBox(
-            height: 90,
+            height: 72,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: VideoTransitionType.values.length,
@@ -84,14 +76,15 @@ class TransitionSelectorSheet extends StatelessWidget {
                     );
                   },
                   child: Container(
-                    width: 82,
-                    margin: const EdgeInsets.only(right: 10),
+                    width: 72,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
                       color: isSelected ? AppTheme.primary.withOpacity(0.25) : AppTheme.surfaceCard,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected ? AppTheme.primary : AppTheme.stroke,
-                        width: isSelected ? 2 : 1,
+                        width: isSelected ? 1.8 : 1,
                       ),
                     ),
                     child: Column(
@@ -99,17 +92,17 @@ class TransitionSelectorSheet extends StatelessWidget {
                       children: [
                         Icon(
                           transition.icon,
-                          size: 26,
+                          size: 20,
                           color: isSelected ? AppTheme.primaryLight : Colors.white70,
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Text(
                           transition.name,
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                             color: isSelected ? Colors.white : AppTheme.textSecondary,
                           ),
@@ -122,15 +115,15 @@ class TransitionSelectorSheet extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
 
           // Action: Apply To All Clips
           SizedBox(
             width: double.infinity,
-            height: 38,
+            height: 34,
             child: OutlinedButton.icon(
-              icon: const Icon(Icons.done_all_rounded, size: 16),
-              label: const Text('Apply Transition to All Clips (1-Tap)', style: TextStyle(fontSize: 12)),
+              icon: const Icon(Icons.done_all_rounded, size: 15),
+              label: const Text('Apply to All Clips', style: TextStyle(fontSize: 11.5)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppTheme.cyan,
                 side: const BorderSide(color: AppTheme.cyan),

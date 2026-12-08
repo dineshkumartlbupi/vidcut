@@ -20,13 +20,18 @@ class EditorProvider extends ChangeNotifier {
   List<VideoProject> _projects = [];
   VideoProject? _currentProject;
   int _selectedClipIndex = 0;
+  String? _selectedAudioTrackId;
+  String? _activeLayerKey;
   int _currentTimeMs = 0;
+  final ValueNotifier<int> playheadNotifier = ValueNotifier<int>(0);
   bool _isPlaying = false;
   String _activeTool = 'none'; // 'none', 'trim', 'canvas', 'speed', 'filters', 'adjust', 'music', 'text', 'stickers', 'transition'
 
   VideoPlayerController? _videoController;
   final AudioPlayer _audioPlayer = AudioPlayer();
   Timer? _playbackTicker;
+  bool _isSeekingVideo = false;
+  int? _pendingSeekMs;
 
   // Undo / Redo history stacks (Zero-fear editing)
   final List<String> _undoStack = [];
@@ -36,7 +41,17 @@ class EditorProvider extends ChangeNotifier {
   List<VideoProject> get projects => _projects;
   VideoProject? get currentProject => _currentProject;
   int get selectedClipIndex => _selectedClipIndex;
+  String? get selectedAudioTrackId => _selectedAudioTrackId;
+  String? get activeLayerKey => _activeLayerKey;
   int get currentTimeMs => _currentTimeMs;
+
+  AudioTrack? get selectedAudioTrack {
+    if (_currentProject == null || _selectedAudioTrackId == null) return null;
+    for (final t in _currentProject!.audioTracks) {
+      if (t.id == _selectedAudioTrackId) return t;
+    }
+    return null;
+  }
   bool get isPlaying => _isPlaying;
   String get activeTool => _activeTool;
   VideoPlayerController? get videoController => _videoController;
@@ -69,6 +84,7 @@ class EditorProvider extends ChangeNotifier {
     _currentProject = project;
     _selectedClipIndex = 0;
     _currentTimeMs = 0;
+    playheadNotifier.value = 0;
     _isPlaying = false;
     _activeTool = 'none';
 
@@ -148,25 +164,68 @@ class EditorProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void seekTo(int ms) {
+  /// Smooth 60/120fps scrubbing: updates playheadNotifier immediately and
+  /// pipelines native VideoPlayer seeks so the preview updates as fast as
+  /// the hardware decoder can render without queuing/stuttering.
+  void scrubTo(int ms) {
     if (_currentProject == null) return;
     final total = _currentProject!.totalDurationMs;
     _currentTimeMs = ms.clamp(0, total > 0 ? total : 0);
+    playheadNotifier.value = _currentTimeMs;
 
-    // Sync active clip index based on playhead position
+    final prevClipIndex = _selectedClipIndex;
     _syncClipIndexToTime();
 
-    // Calculate relative time inside current clip for millisecond-exact video seek
+    if (_selectedClipIndex != prevClipIndex) {
+      notifyListeners();
+    }
+
+    _scheduleLatestVideoSeek();
+  }
+
+  void _scheduleLatestVideoSeek() {
+    if (_currentProject == null) return;
     int clipStartOnTimeline = 0;
     for (int i = 0; i < _selectedClipIndex; i++) {
       clipStartOnTimeline += _currentProject!.clips[i].effectiveDurationMs;
     }
     final offsetInsideClip = (_currentTimeMs - clipStartOnTimeline).clamp(0, 3600000);
     final clip = selectedClip;
-    if (clip != null && !clip.isImage && _videoController != null && _videoController!.value.isInitialized) {
-      final actualVideoMs = clip.trimStartMs + (offsetInsideClip * clip.speed).round();
-      _videoController!.seekTo(Duration(milliseconds: actualVideoMs));
+    if (clip == null || clip.isImage || _videoController == null || !_videoController!.value.isInitialized) {
+      return;
     }
+    final actualVideoMs = clip.trimStartMs + (offsetInsideClip * clip.speed).round();
+
+    if (_isSeekingVideo) {
+      _pendingSeekMs = actualVideoMs;
+      return;
+    }
+
+    _isSeekingVideo = true;
+    _pendingSeekMs = null;
+    _videoController!.seekTo(Duration(milliseconds: actualVideoMs)).whenComplete(() {
+      _isSeekingVideo = false;
+      final nextMs = _pendingSeekMs;
+      _pendingSeekMs = null;
+      if (nextMs != null && _videoController != null && _videoController!.value.isInitialized) {
+        _isSeekingVideo = true;
+        _videoController!.seekTo(Duration(milliseconds: nextMs)).whenComplete(() {
+          _isSeekingVideo = false;
+        });
+      }
+    });
+  }
+
+  void seekTo(int ms) {
+    if (_currentProject == null) return;
+    final total = _currentProject!.totalDurationMs;
+    _currentTimeMs = ms.clamp(0, total > 0 ? total : 0);
+    playheadNotifier.value = _currentTimeMs;
+
+    // Sync active clip index based on playhead position
+    _syncClipIndexToTime();
+    _pendingSeekMs = null;
+    _scheduleLatestVideoSeek();
 
     // Keep background audio in exact sync with playhead scrub
     if (_currentProject!.audioTracks.isNotEmpty) {
@@ -195,23 +254,44 @@ class EditorProvider extends ChangeNotifier {
 
   void _startPlaybackTicker() {
     _playbackTicker?.cancel();
-    _playbackTicker = Timer.periodic(const Duration(milliseconds: 50), (timer) {
+    final stopwatch = Stopwatch()..start();
+    int lastElapsedMs = 0;
+    int lastNotifyMs = 0;
+
+    _playbackTicker = Timer.periodic(const Duration(milliseconds: 16), (timer) {
       if (!_isPlaying || _currentProject == null) {
         timer.cancel();
+        stopwatch.stop();
         return;
       }
 
       final total = _currentProject!.totalDurationMs;
       if (total <= 0) return;
 
-      _currentTimeMs += 50;
+      final elapsedMs = stopwatch.elapsedMilliseconds;
+      final deltaMs = elapsedMs - lastElapsedMs;
+      lastElapsedMs = elapsedMs;
+      if (deltaMs <= 0) return;
+
+      final prevClipIndex = _selectedClipIndex;
+      _currentTimeMs += deltaMs;
+
       if (_currentTimeMs >= total) {
         _currentTimeMs = 0;
+        playheadNotifier.value = 0;
         pause();
-      } else {
-        _syncClipIndexToTime();
+        notifyListeners();
+        return;
       }
-      notifyListeners();
+
+      _syncClipIndexToTime();
+      playheadNotifier.value = _currentTimeMs;
+
+      // Throttle full tree rebuilds; playhead & time display listen to playheadNotifier at 60fps
+      if (_selectedClipIndex != prevClipIndex || (elapsedMs - lastNotifyMs) >= 100) {
+        lastNotifyMs = elapsedMs;
+        notifyListeners();
+      }
     });
   }
 
@@ -293,9 +373,44 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null) return;
     if (index >= 0 && index < _currentProject!.clips.length) {
       _selectedClipIndex = index;
+      _selectedAudioTrackId = null;
       _initVideoForCurrentClip();
       notifyListeners();
     }
+  }
+
+  void selectAudioTrack(String? id) {
+    _selectedAudioTrackId = id;
+    if (id != null) {
+      _activeLayerKey = 'audio_$id';
+    }
+    notifyListeners();
+  }
+
+  void setActiveLayer(String? key) {
+    _activeLayerKey = key;
+    if (key != null && key.startsWith('audio_')) {
+      _selectedAudioTrackId = key.substring(6);
+    } else {
+      _selectedAudioTrackId = null;
+    }
+    notifyListeners();
+  }
+
+  void toggleMuteAudioTrack(String id) {
+    if (_currentProject == null) return;
+    final idx = _currentProject!.audioTracks.indexWhere((a) => a.id == id);
+    if (idx == -1) return;
+    _recordHistory();
+    final track = _currentProject!.audioTracks[idx];
+    track.isMuted = !track.isMuted;
+    if (track.isMuted) {
+      _audioPlayer.setVolume(0.0);
+    } else {
+      _audioPlayer.setVolume(track.volume.clamp(0.0, 1.0));
+    }
+    saveCurrentProject();
+    notifyListeners();
   }
 
   void addClips(List<VideoClip> newClips) {
@@ -516,6 +631,8 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null) return;
     _recordHistory();
     _currentProject!.audioTracks.add(track);
+    _activeLayerKey = 'audio_${track.id}';
+    _selectedAudioTrackId = track.id;
     saveCurrentProject();
     notifyListeners();
   }
@@ -524,6 +641,13 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null) return;
     _recordHistory();
     _currentProject!.audioTracks.removeWhere((a) => a.id == id);
+    if (_selectedAudioTrackId == id) {
+      _selectedAudioTrackId = null;
+    }
+    if (_activeLayerKey == 'audio_$id') {
+      _activeLayerKey = null;
+    }
+    _audioPlayer.stop();
     saveCurrentProject();
     notifyListeners();
   }
@@ -533,6 +657,8 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null) return;
     _recordHistory();
     _currentProject!.textLayers.add(layer);
+    _activeLayerKey = 'text_${layer.id}';
+    _selectedAudioTrackId = null;
     saveCurrentProject();
     notifyListeners();
   }
@@ -552,6 +678,9 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null) return;
     _recordHistory();
     _currentProject!.textLayers.removeWhere((t) => t.id == id);
+    if (_activeLayerKey == 'text_$id') {
+      _activeLayerKey = null;
+    }
     saveCurrentProject();
     notifyListeners();
   }
@@ -561,6 +690,8 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null) return;
     _recordHistory();
     _currentProject!.stickerLayers.add(layer);
+    _activeLayerKey = 'sticker_${layer.id}';
+    _selectedAudioTrackId = null;
     saveCurrentProject();
     notifyListeners();
   }
@@ -569,6 +700,9 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null) return;
     _recordHistory();
     _currentProject!.stickerLayers.removeWhere((s) => s.id == id);
+    if (_activeLayerKey == 'sticker_$id') {
+      _activeLayerKey = null;
+    }
     saveCurrentProject();
     notifyListeners();
   }
@@ -583,6 +717,7 @@ class EditorProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposeControllers();
+    playheadNotifier.dispose();
     _audioPlayer.dispose();
     super.dispose();
   }

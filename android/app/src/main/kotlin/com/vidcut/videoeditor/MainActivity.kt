@@ -1,19 +1,32 @@
 package com.vidcut.videoeditor
 
+import android.Manifest
+import android.content.ContentUris
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.media.ThumbnailUtils
+import android.os.Build
+import android.provider.MediaStore
 import android.util.Log
+import android.util.Size
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.vidcut.videoeditor/media_engine"
     private val TAG = "VidCutMediaEngine"
+    private val PERM_REQUEST_CODE = 9001
+    private var pendingMediaResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -73,6 +86,24 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread {
                                 result.error("EXTRACT_EXCEPTION", e.message, null)
                             }
+                        }
+                    }.start()
+                }
+                "getGalleryMedia" -> {
+                    if (hasMediaPermissions()) {
+                        fetchGalleryMediaAsync(result)
+                    } else {
+                        pendingMediaResult = result
+                        requestMediaPermissions()
+                    }
+                }
+                "getVideoThumbnail" -> {
+                    val id = (call.argument<Number>("id"))?.toLong() ?: 0L
+                    val path = call.argument<String>("path") ?: ""
+                    Thread {
+                        val thumbPath = getOrCreateVideoThumbnail(id, path)
+                        runOnUiThread {
+                            result.success(thumbPath)
                         }
                     }.start()
                 }
@@ -279,5 +310,173 @@ class MainActivity : FlutterActivity() {
         }
 
         return File(outputPath).exists() && File(outputPath).length() > 0
+    }
+
+    private fun requiredMediaPermissions(): Array<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_IMAGES
+            )
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun hasMediaPermissions(): Boolean {
+        return requiredMediaPermissions().all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestMediaPermissions() {
+        ActivityCompat.requestPermissions(this, requiredMediaPermissions(), PERM_REQUEST_CODE)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PERM_REQUEST_CODE) {
+            val pending = pendingMediaResult
+            pendingMediaResult = null
+            if (pending != null) {
+                if (hasMediaPermissions() || grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+                    fetchGalleryMediaAsync(pending)
+                } else {
+                    pending.error("PERMISSION_DENIED", "Gallery permission denied", null)
+                }
+            }
+        }
+    }
+
+    private fun fetchGalleryMediaAsync(result: MethodChannel.Result) {
+        Thread {
+            val items = mutableListOf<Map<String, Any>>()
+            try {
+                // Query Videos
+                val videoProjection = arrayOf(
+                    MediaStore.Video.Media._ID,
+                    MediaStore.Video.Media.DATA,
+                    MediaStore.Video.Media.DISPLAY_NAME,
+                    MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+                    MediaStore.Video.Media.DURATION,
+                    MediaStore.Video.Media.DATE_MODIFIED
+                )
+                contentResolver.query(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    videoProjection,
+                    null,
+                    null,
+                    "${MediaStore.Video.Media.DATE_MODIFIED} DESC"
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                    val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
+                    val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                    val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+                    val durCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                    val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+
+                    var count = 0
+                    while (cursor.moveToNext() && count < 250) {
+                        val path = cursor.getString(dataCol) ?: continue
+                        if (!File(path).exists()) continue
+                        items.add(
+                            mapOf(
+                                "id" to cursor.getLong(idCol),
+                                "path" to path,
+                                "title" to (cursor.getString(nameCol) ?: "Video"),
+                                "bucket" to (cursor.getString(bucketCol) ?: "Recent"),
+                                "isVideo" to true,
+                                "durationMs" to cursor.getLong(durCol),
+                                "dateModified" to cursor.getLong(dateCol)
+                            )
+                        )
+                        count++
+                    }
+                }
+
+                // Query Images
+                val imageProjection = arrayOf(
+                    MediaStore.Images.Media._ID,
+                    MediaStore.Images.Media.DATA,
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+                    MediaStore.Images.Media.DATE_MODIFIED
+                )
+                contentResolver.query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    imageProjection,
+                    null,
+                    null,
+                    "${MediaStore.Images.Media.DATE_MODIFIED} DESC"
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                    val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
+                    val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                    val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                    val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
+
+                    var count = 0
+                    while (cursor.moveToNext() && count < 250) {
+                        val path = cursor.getString(dataCol) ?: continue
+                        if (!File(path).exists()) continue
+                        items.add(
+                            mapOf(
+                                "id" to cursor.getLong(idCol),
+                                "path" to path,
+                                "title" to (cursor.getString(nameCol) ?: "Photo"),
+                                "bucket" to (cursor.getString(bucketCol) ?: "Recent"),
+                                "isVideo" to false,
+                                "durationMs" to 0L,
+                                "dateModified" to cursor.getLong(dateCol)
+                            )
+                        )
+                        count++
+                    }
+                }
+
+                items.sortByDescending { (it["dateModified"] as? Long) ?: 0L }
+                runOnUiThread { result.success(items) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error querying gallery media", e)
+                runOnUiThread { result.error("QUERY_ERROR", e.message, null) }
+            }
+        }.start()
+    }
+
+    private fun getOrCreateVideoThumbnail(id: Long, path: String): String? {
+        try {
+            val thumbsDir = File(cacheDir, "thumbs")
+            if (!thumbsDir.exists()) thumbsDir.mkdirs()
+            val outFile = File(thumbsDir, "vid_$id.jpg")
+            if (outFile.exists() && outFile.length() > 0) {
+                return outFile.absolutePath
+            }
+
+            var bitmap: Bitmap? = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && id > 0) {
+                try {
+                    val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    bitmap = contentResolver.loadThumbnail(uri, Size(240, 240), null)
+                } catch (_: Exception) {}
+            }
+            if (bitmap == null && path.isNotEmpty()) {
+                @Suppress("DEPRECATION")
+                bitmap = ThumbnailUtils.createVideoThumbnail(path, MediaStore.Images.Thumbnails.MINI_KIND)
+            }
+            if (bitmap != null) {
+                FileOutputStream(outFile).use { fos ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, fos)
+                }
+                bitmap.recycle()
+                return outFile.absolutePath
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Thumbnail error for $id", e)
+        }
+        return null
     }
 }

@@ -14,18 +14,6 @@ class SpeedSelectorSheet extends StatefulWidget {
 class _SpeedSelectorSheetState extends State<SpeedSelectorSheet> with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  static const List<double> standardSpeeds = [
-    0.25,
-    0.5,
-    0.75,
-    1.0,
-    1.25,
-    1.5,
-    2.0,
-    3.0,
-    4.0,
-  ];
-
   static const List<Map<String, dynamic>> velocityCurves = [
     {
       'id': 'montage',
@@ -84,91 +72,164 @@ class _SpeedSelectorSheetState extends State<SpeedSelectorSheet> with SingleTick
   @override
   Widget build(BuildContext context) {
     final clip = widget.provider.selectedClip;
-    final currentSpeed = clip?.speed ?? 1.0;
+    final currentSpeed = (clip?.speed ?? 1.0).clamp(0.25, 4.0);
+
+    String speedTag = 'Normal';
+    if (currentSpeed < 0.95) {
+      speedTag = 'Slow-Mo';
+    } else if (currentSpeed > 1.05) {
+      speedTag = 'Fast';
+    }
 
     return Container(
-      height: 290,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      color: AppTheme.surfaceElevated,
+      height: 245,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: const BoxDecoration(
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: AppTheme.stroke)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.accentGradient,
-                      borderRadius: BorderRadius.circular(6),
+              const Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.speed_rounded, size: 18, color: AppTheme.amberHandle),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Speed & Velocity',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
                     ),
-                    child: const Text(
-                      'PRO FREE',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Speed Ramping & Velocity',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                ],
+                  ],
+                ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, size: 20, color: Colors.white70),
+                icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white70),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
                 onPressed: () => widget.provider.setActiveTool('none'),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
 
-          TabBar(
-            controller: _tabController,
-            indicatorColor: AppTheme.amberHandle,
-            indicatorWeight: 3,
-            labelColor: Colors.white,
-            unselectedLabelColor: AppTheme.textMuted,
-            tabs: const [
-              Tab(text: 'Standard Speed'),
-              Tab(text: 'Velocity Curves (Curves)'),
-            ],
+          SizedBox(
+            height: 34,
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: AppTheme.amberHandle,
+              indicatorWeight: 2.5,
+              labelColor: Colors.white,
+              unselectedLabelColor: AppTheme.textMuted,
+              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+              tabs: const [
+                Tab(text: 'Speed Slider'),
+                Tab(text: 'Velocity Curves'),
+              ],
+            ),
           ),
 
           Expanded(
             child: TabBarView(
               controller: _tabController,
               children: [
-                // Tab 1: Standard Speed
-                Center(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: standardSpeeds.map((speed) {
-                      final isSelected = (currentSpeed - speed).abs() < 0.05;
-                      String label = '${speed}x';
-                      if (speed == 0.25) label = '0.25x (Slow)';
-                      if (speed == 1.0) label = '1.0x (Normal)';
-                      if (speed == 4.0) label = '4.0x (Fast)';
-
-                      return ChoiceChip(
-                        label: Text(label),
-                        selected: isSelected,
-                        selectedColor: AppTheme.amberHandle,
-                        backgroundColor: AppTheme.surfaceCard,
-                        labelStyle: TextStyle(
-                          color: isSelected ? Colors.black : Colors.white,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          fontSize: 12,
+                // Tab 1: Smooth Speed Slider (0.25x - 4.0x)
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppTheme.amberHandle.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: AppTheme.amberHandle.withOpacity(0.6)),
+                              ),
+                              child: Text(
+                                '${currentSpeed.toStringAsFixed(2)}x',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.amberHandle,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              speedTag,
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                            ),
+                          ],
                         ),
-                        onSelected: (_) {
-                          widget.provider.updateClipSpeed(widget.provider.selectedClipIndex, speed);
+                        TextButton(
+                          onPressed: (currentSpeed - 1.0).abs() < 0.01
+                              ? null
+                              : () => widget.provider.updateClipSpeed(widget.provider.selectedClipIndex, 1.0),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Reset 1.0x',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: (currentSpeed - 1.0).abs() < 0.01 ? Colors.white24 : AppTheme.cyan,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: AppTheme.amberHandle,
+                        inactiveTrackColor: AppTheme.stroke,
+                        thumbColor: AppTheme.amberHandle,
+                        overlayColor: AppTheme.amberHandle.withOpacity(0.2),
+                        trackHeight: 4,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+                      ),
+                      child: Slider(
+                        value: currentSpeed,
+                        min: 0.25,
+                        max: 4.0,
+                        divisions: 75,
+                        onChanged: (val) {
+                          final rounded = double.parse(val.toStringAsFixed(2));
+                          widget.provider.updateClipSpeed(widget.provider.selectedClipIndex, rounded);
                         },
-                      );
-                    }).toList(),
-                  ),
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('0.25x', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                          Text('1.0x', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                          Text('2.0x', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                          Text('3.0x', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                          Text('4.0x', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
 
                 // Tab 2: Velocity Curve Ramping (Pro Free)

@@ -36,120 +36,252 @@ class EditorScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-          onPressed: () {
-            provider.pause();
-            provider.saveCurrentProject();
-            Navigator.pop(context);
-          },
-        ),
-        title: GestureDetector(
-          onTap: () => _showRenameDialog(context, provider),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  project.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.edit, size: 13, color: AppTheme.textMuted),
-            ],
-          ),
-        ),
-        actions: [
-          // Beginner's Quick Tips button
-          IconButton(
-            icon: const Icon(Icons.lightbulb_outline, size: 20, color: AppTheme.cyan),
-            tooltip: 'Quick Editing Tips',
-            onPressed: () => _showTipsDialog(context),
-          ),
-
-          // Aspect Ratio pill
-          GestureDetector(
-            onTap: () => provider.setActiveTool('canvas'),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceCard,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppTheme.stroke),
-              ),
-              child: Row(
+      body: SafeArea(
+        child: Column(
+          children: [
+            // 1. Video Preview Area with Floating Top Controls (YouCut layout, VidCut dark theme)
+            Expanded(
+              child: Stack(
                 children: [
-                  Icon(project.aspectRatio.icon, size: 13, color: AppTheme.cyan),
-                  const SizedBox(width: 4),
-                  Text(
-                    project.aspectRatio.name,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(44, 6, 44, 6),
+                      child: VideoPlayerViewport(provider: provider),
+                    ),
+                  ),
+                  // Top-left Back & Help buttons
+                  Positioned(
+                    top: 8,
+                    left: 10,
+                    child: Row(
+                      children: [
+                        _buildCircleHeaderBtn(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: () {
+                            provider.pause();
+                            provider.saveCurrentProject();
+                            Navigator.pop(context);
+                          },
+                        ),
+                        const SizedBox(width: 6),
+                        _buildCircleHeaderBtn(
+                          icon: Icons.help_outline_rounded,
+                          onTap: () => _showTipsDialog(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Top-right Export / Save button
+                  Positioned(
+                    top: 8,
+                    right: 10,
+                    child: SizedBox(
+                      height: 32,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          elevation: 0,
+                        ),
+                        onPressed: () {
+                          provider.pause();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ExportScreen()),
+                          );
+                        },
+                        child: const Text(
+                          'EXPORT',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 8),
 
-          // Export primary button
-          Padding(
-            padding: const EdgeInsets.only(right: 14, top: 8, bottom: 8),
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.file_download_outlined, size: 17),
-              label: const Text('Export', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            // 2. Transport Bar (Undo, Redo, |<, Play/Pause, Aspect Ratio)
+            _buildTransportBar(context, provider),
+
+            // 3. Active Tool Panel OR Tool Bar + Center-Playhead Timeline
+            if (provider.activeTool != 'none') ...[
+              TimelineView(
+                provider: provider,
+                onAddClip: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MediaPickerScreen(isAddingToCurrentProject: true),
+                    ),
+                  );
+                },
               ),
-              onPressed: () {
-                provider.pause();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ExportScreen()),
-                );
-              },
+              _buildActiveToolDrawer(context, provider),
+            ] else ...[
+              _buildEditingToolbar(context, provider),
+              TimelineView(
+                provider: provider,
+                onAddClip: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MediaPickerScreen(isAddingToCurrentProject: true),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCircleHeaderBtn({required IconData icon, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceCard.withOpacity(0.85),
+          shape: BoxShape.circle,
+          border: Border.all(color: AppTheme.stroke),
+        ),
+        child: Icon(icon, size: 17, color: Colors.white),
+      ),
+    );
+  }
+
+  Widget _buildTransportBar(BuildContext context, EditorProvider provider) {
+    final selectedAudio = provider.selectedAudioTrack;
+
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: const BoxDecoration(
+        color: AppTheme.background,
+        border: Border(top: BorderSide(color: AppTheme.stroke, width: 0.6)),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Left: Undo & Redo
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    Icons.undo_rounded,
+                    size: 18,
+                    color: provider.canUndo ? Colors.white : Colors.white24,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  onPressed: provider.canUndo ? () => provider.undo() : null,
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.redo_rounded,
+                    size: 18,
+                    color: provider.canRedo ? Colors.white : Colors.white24,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  onPressed: provider.canRedo ? () => provider.redo() : null,
+                ),
+              ],
+            ),
+          ),
+
+          // Dead-Center: Seek Start + Play/Pause
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.skip_previous_rounded, size: 20, color: Colors.white70),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: () => provider.seekTo(0),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: Icon(
+                  provider.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  size: 28,
+                  color: Colors.white,
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                onPressed: provider.togglePlay,
+              ),
+            ],
+          ),
+
+          // Right: Contextual Audio actions or Canvas Ratio
+          Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selectedAudio != null) ...[
+                  GestureDetector(
+                    onTap: () => provider.toggleMuteAudioTrack(selectedAudio.id),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceCard,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppTheme.cyan.withOpacity(0.5)),
+                      ),
+                      child: Text(
+                        selectedAudio.isMuted ? 'Unmute' : 'Mute',
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.cyan),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  GestureDetector(
+                    onTap: () => provider.removeAudioTrack(selectedAudio.id),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppTheme.redPlayhead.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppTheme.redPlayhead.withOpacity(0.5)),
+                      ),
+                      child: const Text(
+                        'Delete',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.redPlayhead),
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  GestureDetector(
+                    onTap: () => provider.setActiveTool('canvas'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      child: Icon(
+                        provider.currentProject?.aspectRatio.icon ?? Icons.crop_free_rounded,
+                        size: 18,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Video Player Viewport (Live canvas with color matrix, ratio, and overlays)
-            Expanded(
-              flex: 5,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: VideoPlayerViewport(provider: provider),
-              ),
-            ),
-
-            // 2. Multi-Track Interactive Timeline
-            TimelineView(
-              provider: provider,
-              onAddClip: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const MediaPickerScreen(isAddingToCurrentProject: true),
-                  ),
-                );
-              },
-            ),
-
-            // 3. Dynamic Tool Sheet or Bottom Toolbar
-            _buildActiveToolDrawer(context, provider),
-
-            // 4. Primary Bottom Editing Toolbar (CapCut-style horizontal scrolling categories)
-            _buildEditingToolbar(context, provider),
-          ],
-        ),
       ),
     );
   }
@@ -185,21 +317,21 @@ class EditorScreen extends StatelessWidget {
       {'id': 'text', 'name': 'Text', 'icon': Icons.title_rounded},
       {'id': 'stickers', 'name': 'Stickers', 'icon': Icons.layers_rounded},
       {'id': 'mute', 'name': isMuted ? 'Unmute' : 'Mute', 'icon': isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded},
-      {'id': 'add_photo', 'name': '+ Photo', 'icon': Icons.add_photo_alternate_rounded},
+      {'id': 'pip', 'name': 'PIP', 'icon': Icons.picture_in_picture_alt_rounded},
       {'id': 'reverse', 'name': 'Reverse', 'icon': Icons.replay_rounded},
       {'id': 'rotate', 'name': 'Rotate', 'icon': Icons.rotate_right_rounded},
       {'id': 'flip', 'name': 'Flip', 'icon': Icons.flip_rounded},
     ];
 
     return Container(
-      height: 76,
+      height: 54,
       decoration: const BoxDecoration(
-        color: AppTheme.surface,
-        border: Border(top: BorderSide(color: AppTheme.stroke)),
+        color: AppTheme.background,
+        border: Border(top: BorderSide(color: AppTheme.stroke, width: 0.6)),
       ),
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         itemCount: tools.length,
         itemBuilder: (context, index) {
           final tool = tools[index];
@@ -226,8 +358,8 @@ class EditorScreen extends StatelessWidget {
                     backgroundColor: muted ? AppTheme.pinkNeon : AppTheme.primary,
                   ),
                 );
-              } else if (toolId == 'add_photo') {
-                _pickAndAddPhoto(context, provider);
+              } else if (toolId == 'pip') {
+                _pickAndAddStickerImage(context, provider);
               } else if (toolId == 'split') {
                 provider.splitClipAtPlayhead();
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -260,12 +392,11 @@ class EditorScreen extends StatelessWidget {
               }
             },
             child: Container(
-              width: 62,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: 58,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
-                color: isSelected ? AppTheme.primary.withOpacity(0.25) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isSelected ? AppTheme.primary : Colors.transparent),
+                color: isSelected ? AppTheme.primary.withOpacity(0.18) : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -277,12 +408,14 @@ class EditorScreen extends StatelessWidget {
                         ? AppTheme.pinkNeon
                         : (isSelected ? AppTheme.primaryLight : Colors.white),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     tool['name'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      fontSize: 9.5,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       color: (toolId == 'mute' && isMuted)
                           ? AppTheme.pinkNeon
                           : (isSelected ? Colors.white : AppTheme.textSecondary),
@@ -401,39 +534,6 @@ class EditorScreen extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _pickAndAddPhoto(BuildContext context, EditorProvider provider) async {
-    try {
-      final ImagePicker picker = ImagePicker();
-      final List<XFile> images = await picker.pickMultiImage();
-      if (images.isNotEmpty) {
-        final photoClips = images.map((img) {
-          return VideoClip(
-            id: const Uuid().v4(),
-            path: img.path,
-            isRemote: false,
-            title: img.name.isNotEmpty ? img.name : 'Photo Slide',
-            durationMs: 3500,
-            volume: 0.0,
-            isMuted: true,
-          );
-        }).toList();
-
-        provider.addClips(photoClips);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Added ${photoClips.length} photo slide(s) to timeline'),
-              backgroundColor: AppTheme.primary,
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      debugPrint('Error picking photo: $e');
-    }
   }
 
   Future<void> _pickAndAddStickerImage(BuildContext context, EditorProvider provider) async {
