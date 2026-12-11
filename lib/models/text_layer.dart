@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'keyframe.dart';
 
 class TextLayer {
   final String id;
@@ -14,6 +15,7 @@ class TextLayer {
   bool isItalic;
   int startOnTimelineMs;
   int durationMs;
+  List<OverlayKeyframe> keyframes;
 
   TextLayer({
     required this.id,
@@ -29,7 +31,8 @@ class TextLayer {
     this.isItalic = false,
     this.startOnTimelineMs = 0,
     this.durationMs = 5000,
-  });
+    List<OverlayKeyframe>? keyframes,
+  }) : keyframes = keyframes ?? [];
 
   TextLayer copyWith({
     String? id,
@@ -45,6 +48,7 @@ class TextLayer {
     bool? isItalic,
     int? startOnTimelineMs,
     int? durationMs,
+    List<OverlayKeyframe>? keyframes,
   }) {
     return TextLayer(
       id: id ?? this.id,
@@ -60,6 +64,7 @@ class TextLayer {
       isItalic: isItalic ?? this.isItalic,
       startOnTimelineMs: startOnTimelineMs ?? this.startOnTimelineMs,
       durationMs: durationMs ?? this.durationMs,
+      keyframes: keyframes ?? this.keyframes.map((k) => k.copyWith()).toList(),
     );
   }
 
@@ -77,6 +82,7 @@ class TextLayer {
     'isItalic': isItalic,
     'startOnTimelineMs': startOnTimelineMs,
     'durationMs': durationMs,
+    'keyframes': keyframes.map((k) => k.toJson()).toList(),
   };
 
   factory TextLayer.fromJson(Map<String, dynamic> json) {
@@ -94,6 +100,10 @@ class TextLayer {
       isItalic: json['isItalic'] ?? false,
       startOnTimelineMs: json['startOnTimelineMs'] ?? 0,
       durationMs: json['durationMs'] ?? 5000,
+      keyframes: (json['keyframes'] as List<dynamic>?)
+              ?.map((e) => OverlayKeyframe.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          [],
     );
   }
 }

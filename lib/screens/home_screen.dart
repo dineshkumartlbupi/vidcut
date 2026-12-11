@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:uuid/uuid.dart';
 
 import '../state/editor_provider.dart';
 import '../models/project.dart';
 import '../models/video_clip.dart';
-import '../models/audio_track.dart';
-import '../models/text_layer.dart';
-import '../core/constants.dart';
 import '../core/sample_assets.dart';
 import '../core/theme.dart';
 import 'editor_screen.dart';
@@ -42,7 +38,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             const Text(
-              'VidCut',
+              'Klypzo',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 0.3),
             ),
           ],
@@ -75,17 +71,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // 2. Reel Presets
-            const Text(
-              'Reel Presets',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
-            ),
-            const SizedBox(height: 8),
-            _buildViralThemesCarousel(context, provider),
-
-            const SizedBox(height: 14),
-
-            // 3. Quick Tools
+            // 2. Quick Tools
             const Text(
               'Tools',
               style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white),
@@ -305,169 +291,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildViralThemesCarousel(BuildContext context, EditorProvider provider) {
-    final themes = [
-      {
-        'title': 'Cyberpunk Neon',
-        'subtitle': 'Futuristic glow & trap beat',
-        'sample': SampleAssets.stockVideos[0],
-        'music': SampleAssets.musicTracks[1],
-        'filter': 'cyberpunk',
-        'text': 'Neon Nights ✨',
-        'color': AppTheme.primary,
-      },
-      {
-        'title': 'Teal & Orange Cinema',
-        'subtitle': 'Hollywood beach blockbuster',
-        'sample': SampleAssets.stockVideos[1],
-        'music': SampleAssets.musicTracks[2],
-        'filter': 'teal_orange',
-        'text': 'Ocean Dreams 🌊',
-        'color': AppTheme.cyan,
-      },
-      {
-        'title': 'Vintage Lo-Fi Vlog',
-        'subtitle': 'Warm 90s coffee aesthetic',
-        'sample': SampleAssets.stockVideos[4],
-        'music': SampleAssets.musicTracks[0],
-        'filter': 'vintage',
-        'text': 'Morning Coffee ☕',
-        'color': AppTheme.amberHandle,
-      },
-      {
-        'title': 'High Energy Action',
-        'subtitle': 'Fast-paced street hype',
-        'sample': SampleAssets.stockVideos[2],
-        'music': SampleAssets.musicTracks[3],
-        'filter': 'vibrant',
-        'text': 'Workout Grind 💯',
-        'color': AppTheme.redPlayhead,
-      },
-    ];
-
-    return SizedBox(
-      height: 112,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: themes.length,
-        itemBuilder: (context, index) {
-          final t = themes[index];
-          final sample = t['sample'] as SampleVideoAsset;
-          final music = t['music'] as SampleAudioAsset;
-          final themeColor = t['color'] as Color;
-
-          return GestureDetector(
-            onTap: () async {
-              // 1-Tap creation: creates full configured project with video, music, filter, and text layer
-              final proj = VideoProject(
-                id: const Uuid().v4(),
-                name: '${t['title']} Reel',
-                thumbnailUrl: sample.thumbnailUrl,
-                aspectRatio: AspectRatioPreset.ratio9_16,
-                clips: [
-                  VideoClip(
-                    id: const Uuid().v4(),
-                    path: sample.videoUrl,
-                    isRemote: true,
-                    title: sample.title,
-                    thumbnailUrl: sample.thumbnailUrl,
-                    durationMs: (sample.durationSeconds * 1000).toInt(),
-                    filterId: t['filter'] as String,
-                  ),
-                ],
-                audioTracks: [
-                  AudioTrack(
-                    id: const Uuid().v4(),
-                    title: music.title,
-                    artist: music.artist,
-                    audioUrl: music.audioUrl,
-                    durationMs: (music.durationSeconds * 1000).toInt(),
-                    volume: 0.85,
-                  ),
-                ],
-                textLayers: [
-                  TextLayer(
-                    id: const Uuid().v4(),
-                    text: t['text'] as String,
-                    xPercent: 0.5,
-                    yPercent: 0.35,
-                    fontSize: 26,
-                  ),
-                ],
-              );
-
-              await provider.createNewProject(
-                name: proj.name,
-                ratio: proj.aspectRatio,
-                initialClips: proj.clips,
-              );
-              provider.currentProject?.audioTracks = proj.audioTracks;
-              provider.currentProject?.textLayers = proj.textLayers;
-              await provider.saveCurrentProject();
-
-              if (context.mounted) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const EditorScreen()),
-                );
-              }
-            },
-            child: Container(
-              width: 128,
-              margin: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: themeColor.withOpacity(0.65), width: 1.2),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CachedNetworkImage(imageUrl: sample.thumbnailUrl, fit: BoxFit.cover),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.transparent, Colors.black.withOpacity(0.88)],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 7,
-                    left: 7,
-                    right: 7,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t['title'] as String,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                        Text(
-                          t['subtitle'] as String,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 9, color: AppTheme.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Widget _buildQuickToolsRow(BuildContext context, EditorProvider provider) {
     final tools = [
       {'icon': Icons.content_cut_rounded, 'name': 'Trim Video', 'color': AppTheme.amberHandle},
@@ -516,7 +339,7 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildStockClipsCarousel(BuildContext context, EditorProvider provider) {
     return SizedBox(
-      height: 94,
+      height: 76,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -540,13 +363,13 @@ class HomeScreen extends StatelessWidget {
               }
             },
             child: Container(
-              width: 118,
-              margin: const EdgeInsets.only(right: 8),
+              width: 96,
+              margin: const EdgeInsets.only(right: 7),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
               ),
               foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppTheme.stroke),
               ),
               clipBehavior: Clip.antiAlias,
@@ -567,24 +390,24 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    top: 6,
-                    left: 6,
+                    top: 5,
+                    left: 5,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
                       decoration: BoxDecoration(
                         color: Colors.black54,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         clip.category,
-                        style: const TextStyle(color: AppTheme.cyan, fontSize: 8.5, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: AppTheme.cyan, fontSize: 7.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
                   Positioned(
-                    bottom: 6,
-                    left: 6,
-                    right: 6,
+                    bottom: 5,
+                    left: 5,
+                    right: 5,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -592,11 +415,11 @@ class HomeScreen extends StatelessWidget {
                           clip.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         Text(
                           clip.durationStr,
-                          style: const TextStyle(fontSize: 9.5, color: AppTheme.textMuted),
+                          style: const TextStyle(fontSize: 8.5, color: AppTheme.textMuted),
                         ),
                       ],
                     ),
@@ -864,7 +687,7 @@ class HomeScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'VidCut Video Editor',
+                  'Klypzo Video Editor',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 const SizedBox(height: 6),
@@ -879,7 +702,7 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'VidCut uses Android 14 Media Storage permissions solely for loading and exporting user-selected videos.',
+                  'Klypzo uses Android 14 Media Storage permissions solely for loading and exporting user-selected videos.',
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                 ),
               ],

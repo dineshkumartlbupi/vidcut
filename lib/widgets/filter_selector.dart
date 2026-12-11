@@ -1,16 +1,82 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../models/filter_preset.dart';
 import '../state/editor_provider.dart';
 import '../core/theme.dart';
 
-class FilterSelectorSheet extends StatelessWidget {
+class FilterSelectorSheet extends StatefulWidget {
   final EditorProvider provider;
 
   const FilterSelectorSheet({super.key, required this.provider});
 
   @override
+  State<FilterSelectorSheet> createState() => _FilterSelectorSheetState();
+}
+
+class _FilterSelectorSheetState extends State<FilterSelectorSheet> {
+  static const MethodChannel _mediaChannel = MethodChannel('com.vidcut.videoeditor/media_engine');
+  final Map<String, String?> _localVideoThumbs = {};
+
+  void _ensureLocalThumb(String videoPath) {
+    if (_localVideoThumbs.containsKey(videoPath)) return;
+    _localVideoThumbs[videoPath] = null;
+    _mediaChannel.invokeMethod<String>('getVideoThumbnail', {
+      'id': videoPath.hashCode.abs(),
+      'path': videoPath,
+    }).then((thumb) {
+      if (mounted && thumb != null && thumb.isNotEmpty) {
+        setState(() {
+          _localVideoThumbs[videoPath] = thumb;
+        });
+      }
+    }).catchError((_) {});
+  }
+
+  Widget _buildClipPreviewThumb(dynamic clip, Color fallbackColor) {
+    if (clip == null) {
+      return Container(color: fallbackColor);
+    }
+    if (clip.isRemote && (clip.thumbnailUrl as String).isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: clip.thumbnailUrl,
+        fit: BoxFit.cover,
+        errorWidget: (_, __, ___) => Container(color: fallbackColor),
+      );
+    }
+    if (clip.isImage) {
+      return Image.file(
+        File(clip.path),
+        fit: BoxFit.cover,
+        cacheWidth: 160,
+        errorBuilder: (_, __, ___) => Container(color: fallbackColor),
+      );
+    }
+    if ((clip.thumbnailUrl as String).isNotEmpty && File(clip.thumbnailUrl).existsSync()) {
+      return Image.file(
+        File(clip.thumbnailUrl),
+        fit: BoxFit.cover,
+        cacheWidth: 160,
+        errorBuilder: (_, __, ___) => Container(color: fallbackColor),
+      );
+    }
+    _ensureLocalThumb(clip.path);
+    final cached = _localVideoThumbs[clip.path];
+    if (cached != null && cached.isNotEmpty) {
+      return Image.file(
+        File(cached),
+        fit: BoxFit.cover,
+        cacheWidth: 160,
+        errorBuilder: (_, __, ___) => Container(color: fallbackColor),
+      );
+    }
+    return Container(color: fallbackColor);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final clip = provider.selectedClip;
+    final clip = widget.provider.selectedClip;
     final activeFilterId = clip?.filterId ?? 'none';
 
     return Container(
@@ -48,7 +114,7 @@ class FilterSelectorSheet extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  onPressed: () => provider.setActiveTool('none'),
+                  onPressed: () => widget.provider.setActiveTool('none'),
                 ),
               ],
             ),
@@ -66,7 +132,7 @@ class FilterSelectorSheet extends StatelessWidget {
 
                 return GestureDetector(
                   onTap: () {
-                    provider.setClipFilter(provider.selectedClipIndex, filter.id);
+                    widget.provider.setClipFilter(widget.provider.selectedClipIndex, filter.id);
                   },
                   child: Container(
                     width: 64,
@@ -74,28 +140,34 @@ class FilterSelectorSheet extends StatelessWidget {
                     child: Column(
                       children: [
                         Container(
-                          width: 50,
-                          height: 50,
+                          width: 52,
+                          height: 52,
                           decoration: BoxDecoration(
-                            color: filter.previewColor,
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: isSelected ? Colors.white : Colors.transparent,
-                              width: isSelected ? 2.5 : 1,
-                            ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: filter.previewColor.withOpacity(0.5),
-                                      blurRadius: 8,
-                                    ),
-                                  ]
-                                : null,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Center(
-                            child: isSelected
-                                ? const Icon(Icons.check_circle, color: Colors.white, size: 20)
-                                : null,
+                          foregroundDecoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isSelected ? AppTheme.primaryLight : Colors.white24,
+                              width: isSelected ? 2.2 : 1,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ColorFiltered(
+                                colorFilter: ColorFilter.matrix(filter.matrix),
+                                child: _buildClipPreviewThumb(clip, filter.previewColor),
+                              ),
+                              if (isSelected)
+                                Container(
+                                  color: Colors.black26,
+                                  child: const Center(
+                                    child: Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 5),

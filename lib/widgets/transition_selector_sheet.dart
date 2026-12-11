@@ -61,19 +61,6 @@ class TransitionSelectorSheet extends StatelessWidget {
                 return GestureDetector(
                   onTap: () {
                     provider.setTransition(provider.selectedClipIndex, transition);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            Icon(transition.icon, color: AppTheme.cyan, size: 16),
-                            const SizedBox(width: 8),
-                            Text('Applied "${transition.name}" transition'),
-                          ],
-                        ),
-                        duration: const Duration(milliseconds: 1000),
-                        backgroundColor: AppTheme.surfaceCard,
-                      ),
-                    );
                   },
                   child: Container(
                     width: 72,
@@ -131,13 +118,6 @@ class TransitionSelectorSheet extends StatelessWidget {
               ),
               onPressed: () {
                 provider.setTransitionToAll(currentTransition);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Applied "${currentTransition.name}" to all clips!'),
-                    backgroundColor: AppTheme.primary,
-                    duration: const Duration(milliseconds: 1200),
-                  ),
-                );
               },
             ),
           ),

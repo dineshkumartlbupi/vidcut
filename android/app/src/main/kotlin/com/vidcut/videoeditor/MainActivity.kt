@@ -26,7 +26,9 @@ class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.vidcut.videoeditor/media_engine"
     private val TAG = "VidCutMediaEngine"
     private val PERM_REQUEST_CODE = 9001
+    private val AUDIO_PERM_REQUEST_CODE = 9002
     private var pendingMediaResult: MethodChannel.Result? = null
+    private var pendingAudioResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -95,6 +97,14 @@ class MainActivity : FlutterActivity() {
                     } else {
                         pendingMediaResult = result
                         requestMediaPermissions()
+                    }
+                }
+                "getDeviceAudio" -> {
+                    if (hasAudioPermission()) {
+                        fetchDeviceAudioAsync(result)
+                    } else {
+                        pendingAudioResult = result
+                        requestAudioPermission()
                     }
                 }
                 "getVideoThumbnail" -> {
@@ -349,7 +359,85 @@ class MainActivity : FlutterActivity() {
                     pending.error("PERMISSION_DENIED", "Gallery permission denied", null)
                 }
             }
+        } else if (requestCode == AUDIO_PERM_REQUEST_CODE) {
+            val pending = pendingAudioResult
+            pendingAudioResult = null
+            if (pending != null) {
+                if (hasAudioPermission() || grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+                    fetchDeviceAudioAsync(pending)
+                } else {
+                    pending.error("PERMISSION_DENIED", "Audio permission denied", null)
+                }
+            }
         }
+    }
+
+    private fun requiredAudioPermission(): Array<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun hasAudioPermission(): Boolean {
+        return requiredAudioPermission().all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestAudioPermission() {
+        ActivityCompat.requestPermissions(this, requiredAudioPermission(), AUDIO_PERM_REQUEST_CODE)
+    }
+
+    private fun fetchDeviceAudioAsync(result: MethodChannel.Result) {
+        Thread {
+            val items = mutableListOf<Map<String, Any>>()
+            try {
+                val projection = arrayOf(
+                    MediaStore.Audio.Media._ID,
+                    MediaStore.Audio.Media.DATA,
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.DURATION
+                )
+                contentResolver.query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    null,
+                    null,
+                    "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+                    val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                    val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                    val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+
+                    var count = 0
+                    while (cursor.moveToNext() && count < 300) {
+                        val path = cursor.getString(dataCol) ?: continue
+                        if (!File(path).exists()) continue
+                        val dur = cursor.getLong(durCol)
+                        if (dur <= 0) continue
+                        items.add(
+                            mapOf(
+                                "id" to cursor.getLong(idCol).toString(),
+                                "path" to path,
+                                "title" to (cursor.getString(titleCol) ?: File(path).nameWithoutExtension),
+                                "artist" to (cursor.getString(artistCol) ?: "Unknown Artist"),
+                                "durationMs" to dur
+                            )
+                        )
+                        count++
+                    }
+                }
+                runOnUiThread { result.success(items) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error querying device audio", e)
+                runOnUiThread { result.error("AUDIO_QUERY_ERROR", e.message, null) }
+            }
+        }.start()
     }
 
     private fun fetchGalleryMediaAsync(result: MethodChannel.Result) {

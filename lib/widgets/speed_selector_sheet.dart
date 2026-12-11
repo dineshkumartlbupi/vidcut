@@ -82,8 +82,8 @@ class _SpeedSelectorSheetState extends State<SpeedSelectorSheet> with SingleTick
     }
 
     return Container(
-      height: 245,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      height: 195,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       decoration: const BoxDecoration(
         color: AppTheme.surfaceElevated,
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -132,7 +132,7 @@ class _SpeedSelectorSheetState extends State<SpeedSelectorSheet> with SingleTick
               labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
               tabs: const [
-                Tab(text: 'Speed Slider'),
+                Tab(text: 'Speed'),
                 Tab(text: 'Velocity Curves'),
               ],
             ),
@@ -232,10 +232,10 @@ class _SpeedSelectorSheetState extends State<SpeedSelectorSheet> with SingleTick
                   ],
                 ),
 
-                // Tab 2: Velocity Curve Ramping (Pro Free)
+                // Tab 2: Compact Velocity Curve Cards
                 ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: velocityCurves.length,
                   itemBuilder: (context, index) {
                     final curve = velocityCurves[index];
@@ -245,55 +245,35 @@ class _SpeedSelectorSheetState extends State<SpeedSelectorSheet> with SingleTick
                     return GestureDetector(
                       onTap: () {
                         widget.provider.updateClipSpeed(widget.provider.selectedClipIndex, speed);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Applied "${curve['name']}" velocity speed ramp!'),
-                            duration: const Duration(milliseconds: 1000),
-                            backgroundColor: AppTheme.surfaceCard,
-                          ),
-                        );
                       },
                       child: Container(
-                        width: 130,
-                        margin: const EdgeInsets.only(right: 10),
-                        padding: const EdgeInsets.all(10),
+                        width: 82,
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
                         decoration: BoxDecoration(
                           color: isSelected ? AppTheme.amberHandle.withOpacity(0.2) : AppTheme.surfaceCard,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: isSelected ? AppTheme.amberHandle : AppTheme.stroke,
-                            width: isSelected ? 2 : 1,
+                            width: isSelected ? 1.8 : 1,
                           ),
                         ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Icon(curve['icon'] as IconData, size: 20, color: AppTheme.amberHandle),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.amberHandle.withOpacity(0.2),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    curve['badge'] as String,
-                                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.amberHandle),
-                                  ),
-                                ),
-                              ],
-                            ),
+                            Icon(curve['icon'] as IconData, size: 17, color: AppTheme.amberHandle),
+                            const SizedBox(height: 4),
                             Text(
                               curve['name'] as String,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
+                            const SizedBox(height: 2),
                             Text(
-                              curve['desc'] as String,
-                              style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                              maxLines: 2,
+                              '${speed}x',
+                              style: const TextStyle(fontSize: 9, color: AppTheme.amberHandle, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),

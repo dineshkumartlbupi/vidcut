@@ -209,7 +209,7 @@ class VideoExportService {
       final file = XFile(filePath);
       await Share.shareXFiles(
         [file],
-        text: 'Edited with VidCut: Video Editor & Maker ✨ #VidCut #VideoEditor',
+        text: 'Edited with Klypzo: Video Editor & Maker ✨ #Klypzo #VideoEditor',
         subject: title,
       );
     } catch (e) {

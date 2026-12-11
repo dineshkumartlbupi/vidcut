@@ -1,3 +1,5 @@
+import 'keyframe.dart';
+
 class StickerLayer {
   final String id;
   final String content; // Emoji or badge text
@@ -7,6 +9,8 @@ class StickerLayer {
   double rotation;
   int startOnTimelineMs;
   int durationMs;
+  bool isMuted;
+  List<OverlayKeyframe> keyframes;
 
   StickerLayer({
     required this.id,
@@ -17,7 +21,9 @@ class StickerLayer {
     this.rotation = 0.0,
     this.startOnTimelineMs = 0,
     this.durationMs = 5000,
-  });
+    this.isMuted = false,
+    List<OverlayKeyframe>? keyframes,
+  }) : keyframes = keyframes ?? [];
 
   StickerLayer copyWith({
     String? id,
@@ -28,6 +34,8 @@ class StickerLayer {
     double? rotation,
     int? startOnTimelineMs,
     int? durationMs,
+    bool? isMuted,
+    List<OverlayKeyframe>? keyframes,
   }) {
     return StickerLayer(
       id: id ?? this.id,
@@ -38,6 +46,8 @@ class StickerLayer {
       rotation: rotation ?? this.rotation,
       startOnTimelineMs: startOnTimelineMs ?? this.startOnTimelineMs,
       durationMs: durationMs ?? this.durationMs,
+      isMuted: isMuted ?? this.isMuted,
+      keyframes: keyframes ?? this.keyframes.map((k) => k.copyWith()).toList(),
     );
   }
 
@@ -50,6 +60,8 @@ class StickerLayer {
     'rotation': rotation,
     'startOnTimelineMs': startOnTimelineMs,
     'durationMs': durationMs,
+    'isMuted': isMuted,
+    'keyframes': keyframes.map((k) => k.toJson()).toList(),
   };
 
   factory StickerLayer.fromJson(Map<String, dynamic> json) {
@@ -62,6 +74,11 @@ class StickerLayer {
       rotation: (json['rotation'] as num?)?.toDouble() ?? 0.0,
       startOnTimelineMs: json['startOnTimelineMs'] ?? 0,
       durationMs: json['durationMs'] ?? 5000,
+      isMuted: json['isMuted'] ?? false,
+      keyframes: (json['keyframes'] as List<dynamic>?)
+              ?.map((e) => OverlayKeyframe.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          [],
     );
   }
 }

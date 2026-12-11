@@ -13,6 +13,7 @@ import '../models/video_clip.dart';
 import '../models/audio_track.dart';
 import '../models/text_layer.dart';
 import '../models/sticker_layer.dart';
+import '../models/keyframe.dart';
 import '../core/constants.dart';
 import '../services/project_storage_service.dart';
 
@@ -138,22 +139,40 @@ class EditorProvider extends ChangeNotifier {
     if (_currentProject == null || _currentProject!.clips.isEmpty) return;
     _isPlaying = true;
 
-    // Start background music in exact lockstep
-    if (_currentProject!.audioTracks.isNotEmpty && !_currentProject!.audioTracks.first.isMuted) {
-      final track = _currentProject!.audioTracks.first;
-      _audioPlayer.setVolume(track.volume.clamp(0.0, 1.0));
-      _audioPlayer.seek(Duration(milliseconds: _currentTimeMs));
-      _audioPlayer.play(UrlSource(track.audioUrl));
-    }
-
     final clip = selectedClip;
     if (clip != null && !clip.isImage && _videoController != null && _videoController!.value.isInitialized) {
       _videoController!.setVolume(clip.isMuted ? 0.0 : clip.volume.clamp(0.0, 1.0));
       _videoController!.play();
     }
 
+    // Start background music with mixWithOthers / no audio focus steal so main video keeps moving
+    if (_currentProject!.audioTracks.isNotEmpty) {
+      final activeAudio = _currentProject!.audioTracks.first;
+      if (!activeAudio.isMuted) {
+        _playAudioTrackNonBlocking(activeAudio);
+      }
+    }
+
     _startPlaybackTicker();
     notifyListeners();
+  }
+
+  Future<void> _playAudioTrackNonBlocking(AudioTrack track) async {
+    try {
+      await _audioPlayer.setAudioContext(
+        AudioContext(
+          android: AudioContextAndroid(
+            audioFocus: AndroidAudioFocus.none,
+          ),
+        ),
+      );
+      await _audioPlayer.setVolume(track.volume.clamp(0.0, 1.0));
+      final Source src = track.audioUrl.startsWith('http')
+          ? UrlSource(track.audioUrl)
+          : DeviceFileSource(track.audioUrl);
+      final offsetMs = (_currentTimeMs - track.startOnTimelineMs).clamp(0, track.durationMs);
+      await _audioPlayer.play(src, position: Duration(milliseconds: offsetMs));
+    } catch (_) {}
   }
 
   void pause() {
@@ -296,28 +315,83 @@ class EditorProvider extends ChangeNotifier {
   }
 
   Future<void> _initVideoForCurrentClip() async {
-    _videoController?.pause();
-    await _videoController?.dispose();
+    final oldController = _videoController;
     _videoController = null;
+    notifyListeners();
+    await oldController?.pause();
+    await oldController?.dispose();
 
     final clip = selectedClip;
     if (clip == null || clip.isImage) return;
 
     try {
-      if (clip.isRemote) {
-        _videoController = VideoPlayerController.networkUrl(Uri.parse(clip.path));
-      } else {
-        _videoController = VideoPlayerController.file(File(clip.path));
-      }
+      final VideoPlayerController newController = clip.isRemote
+          ? VideoPlayerController.networkUrl(
+              Uri.parse(clip.path),
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            )
+          : VideoPlayerController.file(
+              File(clip.path),
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            );
 
-      await _videoController!.initialize();
-      _videoController!.setLooping(true);
-      _videoController!.setVolume(clip.isMuted ? 0.0 : clip.volume.clamp(0.0, 1.0));
-      _videoController!.setPlaybackSpeed(clip.speed.clamp(0.25, 4.0));
-      if (_isPlaying) {
-        _videoController!.play();
+      await newController.initialize();
+      // Guard against rapid clip switches during async initialize
+      if (selectedClip?.id != clip.id) {
+        await newController.dispose();
+        return;
       }
+      _videoController = newController;
+      newController.setLooping(true);
+      newController.setVolume(clip.isMuted ? 0.0 : clip.volume.clamp(0.0, 1.0));
+      newController.setPlaybackSpeed(clip.speed.clamp(0.25, 4.0));
+      if (_isPlaying) {
+        newController.play();
+      }
+      notifyListeners();
     } catch (_) {}
+  }
+
+  bool get isActiveItemMuted {
+    final key = _activeLayerKey;
+    if (key != null) {
+      if (key.startsWith('audio_')) {
+        final id = key.substring(6);
+        final idx = _currentProject?.audioTracks.indexWhere((a) => a.id == id) ?? -1;
+        if (idx != -1) return _currentProject!.audioTracks[idx].isMuted;
+      } else if (key.startsWith('sticker_')) {
+        final id = key.substring(8);
+        final idx = _currentProject?.stickerLayers.indexWhere((s) => s.id == id) ?? -1;
+        if (idx != -1) return _currentProject!.stickerLayers[idx].isMuted;
+      } else if (key.startsWith('text_')) {
+        return false;
+      }
+    }
+    return selectedClip?.isMuted ?? false;
+  }
+
+  void toggleMuteActiveItem() {
+    final key = _activeLayerKey;
+    if (key != null) {
+      if (key.startsWith('audio_')) {
+        toggleMuteAudioTrack(key.substring(6));
+        return;
+      } else if (key.startsWith('sticker_')) {
+        toggleMuteStickerLayer(key.substring(8));
+        return;
+      }
+    }
+    toggleMuteClip();
+  }
+
+  void toggleMuteStickerLayer(String id) {
+    if (_currentProject == null) return;
+    final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
+    if (idx == -1) return;
+    _recordHistory();
+    _currentProject!.stickerLayers[idx].isMuted = !_currentProject!.stickerLayers[idx].isMuted;
+    saveCurrentProject();
+    notifyListeners();
   }
 
   void toggleMuteClip([int? clipIndex]) {
@@ -374,6 +448,7 @@ class EditorProvider extends ChangeNotifier {
     if (index >= 0 && index < _currentProject!.clips.length) {
       _selectedClipIndex = index;
       _selectedAudioTrackId = null;
+      _activeLayerKey = null;
       _initVideoForCurrentClip();
       notifyListeners();
     }
@@ -425,17 +500,17 @@ class EditorProvider extends ChangeNotifier {
   }
 
   void removeClip(int index) {
-    if (_currentProject == null || _currentProject!.clips.isEmpty) return;
-    if (index >= 0 && index < _currentProject!.clips.length) {
-      _recordHistory();
-      _currentProject!.clips.removeAt(index);
-      if (_selectedClipIndex >= _currentProject!.clips.length) {
-        _selectedClipIndex = (_currentProject!.clips.length - 1).clamp(0, 999);
-      }
-      _initVideoForCurrentClip();
-      saveCurrentProject();
-      notifyListeners();
+    if (_currentProject == null || _currentProject!.clips.length <= 1) return;
+    // Protect the initial clip (index 0); only clips added after it can be deleted
+    if (index <= 0 || index >= _currentProject!.clips.length) return;
+    _recordHistory();
+    _currentProject!.clips.removeAt(index);
+    if (_selectedClipIndex >= _currentProject!.clips.length) {
+      _selectedClipIndex = (_currentProject!.clips.length - 1).clamp(0, 999);
     }
+    _initVideoForCurrentClip();
+    saveCurrentProject();
+    notifyListeners();
   }
 
   void reorderClips(int oldIndex, int newIndex) {
@@ -694,6 +769,289 @@ class EditorProvider extends ChangeNotifier {
     _selectedAudioTrackId = null;
     saveCurrentProject();
     notifyListeners();
+  }
+
+  void moveOverlayLayer(String key, int newStartMs, {bool save = false}) {
+    if (_currentProject == null) return;
+    final total = _currentProject!.totalDurationMs;
+    final clampedStart = newStartMs.clamp(0, total > 0 ? total : 0);
+
+    if (key.startsWith('audio_')) {
+      final id = key.substring(6);
+      final idx = _currentProject!.audioTracks.indexWhere((a) => a.id == id);
+      if (idx != -1) {
+        _currentProject!.audioTracks[idx].startOnTimelineMs = clampedStart;
+      }
+    } else if (key.startsWith('text_')) {
+      final id = key.substring(5);
+      final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
+      if (idx != -1) {
+        _currentProject!.textLayers[idx].startOnTimelineMs = clampedStart;
+      }
+    } else if (key.startsWith('sticker_')) {
+      final id = key.substring(8);
+      final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
+      if (idx != -1) {
+        _currentProject!.stickerLayers[idx].startOnTimelineMs = clampedStart;
+      }
+    }
+
+    if (save) {
+      saveCurrentProject();
+    }
+    notifyListeners();
+  }
+
+  void trimOverlayLayer(String key, int newStartMs, int newDurationMs, {bool save = false}) {
+    if (_currentProject == null) return;
+    final clampedStart = newStartMs < 0 ? 0 : newStartMs;
+    final clampedDur = newDurationMs < 400 ? 400 : newDurationMs;
+
+    if (key.startsWith('audio_')) {
+      final id = key.substring(6);
+      final idx = _currentProject!.audioTracks.indexWhere((a) => a.id == id);
+      if (idx != -1) {
+        _currentProject!.audioTracks[idx].startOnTimelineMs = clampedStart;
+        _currentProject!.audioTracks[idx].durationMs = clampedDur;
+      }
+    } else if (key.startsWith('text_')) {
+      final id = key.substring(5);
+      final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
+      if (idx != -1) {
+        _currentProject!.textLayers[idx].startOnTimelineMs = clampedStart;
+        _currentProject!.textLayers[idx].durationMs = clampedDur;
+      }
+    } else if (key.startsWith('sticker_')) {
+      final id = key.substring(8);
+      final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
+      if (idx != -1) {
+        _currentProject!.stickerLayers[idx].startOnTimelineMs = clampedStart;
+        _currentProject!.stickerLayers[idx].durationMs = clampedDur;
+      }
+    }
+
+    if (save) {
+      saveCurrentProject();
+    }
+    notifyListeners();
+  }
+
+  bool splitActiveLayerAtPlayhead() {
+    if (_currentProject == null) return false;
+    final key = _activeLayerKey;
+    if (key == null) {
+      splitClipAtPlayhead();
+      return true;
+    }
+
+    if (key.startsWith('audio_')) {
+      final id = key.substring(6);
+      final idx = _currentProject!.audioTracks.indexWhere((a) => a.id == id);
+      if (idx == -1) return false;
+      final track = _currentProject!.audioTracks[idx];
+      final endMs = track.startOnTimelineMs + track.durationMs;
+      if (_currentTimeMs <= track.startOnTimelineMs + 300 || _currentTimeMs >= endMs - 300) {
+        return false;
+      }
+      _recordHistory();
+      final firstDur = _currentTimeMs - track.startOnTimelineMs;
+      final secondDur = endMs - _currentTimeMs;
+      track.durationMs = firstDur;
+      final second = track.copyWith(
+        id: const Uuid().v4(),
+        startOnTimelineMs: _currentTimeMs,
+        durationMs: secondDur,
+      );
+      _currentProject!.audioTracks.insert(idx + 1, second);
+      _activeLayerKey = 'audio_${second.id}';
+      _selectedAudioTrackId = second.id;
+      saveCurrentProject();
+      notifyListeners();
+      return true;
+    } else if (key.startsWith('text_')) {
+      final id = key.substring(5);
+      final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
+      if (idx == -1) return false;
+      final layer = _currentProject!.textLayers[idx];
+      final endMs = layer.startOnTimelineMs + layer.durationMs;
+      if (_currentTimeMs <= layer.startOnTimelineMs + 300 || _currentTimeMs >= endMs - 300) {
+        return false;
+      }
+      _recordHistory();
+      final firstDur = _currentTimeMs - layer.startOnTimelineMs;
+      final secondDur = endMs - _currentTimeMs;
+      layer.durationMs = firstDur;
+      final second = layer.copyWith(
+        id: const Uuid().v4(),
+        startOnTimelineMs: _currentTimeMs,
+        durationMs: secondDur,
+      );
+      _currentProject!.textLayers.insert(idx + 1, second);
+      _activeLayerKey = 'text_${second.id}';
+      saveCurrentProject();
+      notifyListeners();
+      return true;
+    } else if (key.startsWith('sticker_')) {
+      final id = key.substring(8);
+      final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
+      if (idx == -1) return false;
+      final layer = _currentProject!.stickerLayers[idx];
+      final endMs = layer.startOnTimelineMs + layer.durationMs;
+      if (_currentTimeMs <= layer.startOnTimelineMs + 300 || _currentTimeMs >= endMs - 300) {
+        return false;
+      }
+      _recordHistory();
+      final firstDur = _currentTimeMs - layer.startOnTimelineMs;
+      final secondDur = endMs - _currentTimeMs;
+      layer.durationMs = firstDur;
+      final second = layer.copyWith(
+        id: const Uuid().v4(),
+        startOnTimelineMs: _currentTimeMs,
+        durationMs: secondDur,
+      );
+      _currentProject!.stickerLayers.insert(idx + 1, second);
+      _activeLayerKey = 'sticker_${second.id}';
+      saveCurrentProject();
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  bool get canKeyframeActiveLayer {
+    final key = _activeLayerKey;
+    return key != null && (key.startsWith('sticker_') || key.startsWith('text_'));
+  }
+
+  bool get hasKeyframeAtPlayhead {
+    final key = _activeLayerKey;
+    if (key == null || _currentProject == null) return false;
+    if (key.startsWith('sticker_')) {
+      final id = key.substring(8);
+      final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
+      if (idx == -1) return false;
+      final layer = _currentProject!.stickerLayers[idx];
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      return layer.keyframes.any((k) => (k.offsetMs - offset).abs() <= 200);
+    } else if (key.startsWith('text_')) {
+      final id = key.substring(5);
+      final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
+      if (idx == -1) return false;
+      final layer = _currentProject!.textLayers[idx];
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      return layer.keyframes.any((k) => (k.offsetMs - offset).abs() <= 200);
+    }
+    return false;
+  }
+
+  void toggleKeyframeAtPlayhead() {
+    final key = _activeLayerKey;
+    if (key == null || _currentProject == null) return;
+
+    if (key.startsWith('sticker_')) {
+      final id = key.substring(8);
+      final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
+      if (idx == -1) return;
+      final layer = _currentProject!.stickerLayers[idx];
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      _recordHistory();
+      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      if (existingIdx != -1) {
+        layer.keyframes.removeAt(existingIdx);
+      } else {
+        final interp = OverlayKeyframe.interpolate(layer.keyframes, offset);
+        layer.keyframes.add(
+          OverlayKeyframe(
+            offsetMs: offset,
+            xPercent: interp?.xPercent ?? layer.xPercent,
+            yPercent: interp?.yPercent ?? layer.yPercent,
+            scale: interp?.scale ?? layer.scale,
+            rotation: interp?.rotation ?? layer.rotation,
+          ),
+        );
+        layer.keyframes.sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
+      }
+      saveCurrentProject();
+      notifyListeners();
+    } else if (key.startsWith('text_')) {
+      final id = key.substring(5);
+      final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
+      if (idx == -1) return;
+      final layer = _currentProject!.textLayers[idx];
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      _recordHistory();
+      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      if (existingIdx != -1) {
+        layer.keyframes.removeAt(existingIdx);
+      } else {
+        final interp = OverlayKeyframe.interpolate(layer.keyframes, offset);
+        layer.keyframes.add(
+          OverlayKeyframe(
+            offsetMs: offset,
+            xPercent: interp?.xPercent ?? layer.xPercent,
+            yPercent: interp?.yPercent ?? layer.yPercent,
+          ),
+        );
+        layer.keyframes.sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
+      }
+      saveCurrentProject();
+      notifyListeners();
+    }
+  }
+
+  void recordAutoKeyframeIfPresent(String key) {
+    if (_currentProject == null) return;
+    if (key.startsWith('sticker_')) {
+      final id = key.substring(8);
+      final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
+      if (idx == -1) return;
+      final layer = _currentProject!.stickerLayers[idx];
+      if (layer.keyframes.isEmpty) return;
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      if (existingIdx != -1) {
+        layer.keyframes[existingIdx]
+          ..xPercent = layer.xPercent
+          ..yPercent = layer.yPercent
+          ..scale = layer.scale
+          ..rotation = layer.rotation;
+      } else {
+        layer.keyframes.add(
+          OverlayKeyframe(
+            offsetMs: offset,
+            xPercent: layer.xPercent,
+            yPercent: layer.yPercent,
+            scale: layer.scale,
+            rotation: layer.rotation,
+          ),
+        );
+        layer.keyframes.sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
+      }
+      notifyListeners();
+    } else if (key.startsWith('text_')) {
+      final id = key.substring(5);
+      final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
+      if (idx == -1) return;
+      final layer = _currentProject!.textLayers[idx];
+      if (layer.keyframes.isEmpty) return;
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      if (existingIdx != -1) {
+        layer.keyframes[existingIdx]
+          ..xPercent = layer.xPercent
+          ..yPercent = layer.yPercent;
+      } else {
+        layer.keyframes.add(
+          OverlayKeyframe(
+            offsetMs: offset,
+            xPercent: layer.xPercent,
+            yPercent: layer.yPercent,
+          ),
+        );
+        layer.keyframes.sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
+      }
+      notifyListeners();
+    }
   }
 
   void removeStickerLayer(String id) {

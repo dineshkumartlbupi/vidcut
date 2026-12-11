@@ -4,7 +4,7 @@ class AudioTrack {
   final String artist;
   final String audioUrl;
   final bool isAsset;
-  final int durationMs;
+  int durationMs;
   int startOnTimelineMs;
   double volume;
   bool isMuted;

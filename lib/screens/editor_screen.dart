@@ -4,7 +4,6 @@ import 'package:uuid/uuid.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../state/editor_provider.dart';
-import '../models/video_clip.dart';
 import '../models/sticker_layer.dart';
 import '../core/theme.dart';
 import '../core/sample_assets.dart';
@@ -14,7 +13,7 @@ import '../widgets/filter_selector.dart';
 import '../widgets/audio_picker_sheet.dart';
 import '../widgets/speed_selector_sheet.dart';
 import '../widgets/canvas_ratio_sheet.dart';
-import '../widgets/text_editor_dialog.dart';
+import '../screens/text_add_screen.dart';
 import '../widgets/transition_selector_sheet.dart';
 import 'media_picker_screen.dart';
 import 'export_screen.dart';
@@ -82,19 +81,27 @@ class EditorScreen extends StatelessWidget {
                           backgroundColor: AppTheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                           elevation: 0,
                         ),
                         onPressed: () {
                           provider.pause();
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => const ExportScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const ExportScreen(),
+                            ),
                           );
                         },
                         child: const Text(
                           'EXPORT',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                          ),
                         ),
                       ),
                     ),
@@ -114,7 +121,9 @@ class EditorScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const MediaPickerScreen(isAddingToCurrentProject: true),
+                      builder: (_) => const MediaPickerScreen(
+                        isAddingToCurrentProject: true,
+                      ),
                     ),
                   );
                 },
@@ -128,7 +137,9 @@ class EditorScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const MediaPickerScreen(isAddingToCurrentProject: true),
+                      builder: (_) => const MediaPickerScreen(
+                        isAddingToCurrentProject: true,
+                      ),
                     ),
                   );
                 },
@@ -140,7 +151,10 @@ class EditorScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCircleHeaderBtn({required IconData icon, required VoidCallback onTap}) {
+  Widget _buildCircleHeaderBtn({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -157,8 +171,6 @@ class EditorScreen extends StatelessWidget {
   }
 
   Widget _buildTransportBar(BuildContext context, EditorProvider provider) {
-    final selectedAudio = provider.selectedAudioTrack;
-
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -183,7 +195,10 @@ class EditorScreen extends StatelessWidget {
                   ),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                   onPressed: provider.canUndo ? () => provider.undo() : null,
                 ),
                 IconButton(
@@ -194,7 +209,10 @@ class EditorScreen extends StatelessWidget {
                   ),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                   onPressed: provider.canRedo ? () => provider.redo() : null,
                 ),
               ],
@@ -206,7 +224,11 @@ class EditorScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                icon: const Icon(Icons.skip_previous_rounded, size: 20, color: Colors.white70),
+                icon: const Icon(
+                  Icons.skip_previous_rounded,
+                  size: 20,
+                  color: Colors.white70,
+                ),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -215,7 +237,9 @@ class EditorScreen extends StatelessWidget {
               const SizedBox(width: 4),
               IconButton(
                 icon: Icon(
-                  provider.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  provider.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
                   size: 28,
                   color: Colors.white,
                 ),
@@ -227,63 +251,86 @@ class EditorScreen extends StatelessWidget {
             ],
           ),
 
-          // Right: Contextual Audio actions or Canvas Ratio
+          // Right: Keyframe Diamond (when Text/PIP active) + Canvas Ratio
           Align(
             alignment: Alignment.centerRight,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (selectedAudio != null) ...[
-                  GestureDetector(
-                    onTap: () => provider.toggleMuteAudioTrack(selectedAudio.id),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceCard,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppTheme.cyan.withOpacity(0.5)),
-                      ),
-                      child: Text(
-                        selectedAudio.isMuted ? 'Unmute' : 'Mute',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.cyan),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  GestureDetector(
-                    onTap: () => provider.removeAudioTrack(selectedAudio.id),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppTheme.redPlayhead.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppTheme.redPlayhead.withOpacity(0.5)),
-                      ),
-                      child: const Text(
-                        'Delete',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.redPlayhead),
-                      ),
-                    ),
-                  ),
-                ] else ...[
-                  GestureDetector(
-                    onTap: () => provider.setActiveTool('canvas'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                      child: Icon(
-                        provider.currentProject?.aspectRatio.icon ?? Icons.crop_free_rounded,
-                        size: 18,
-                        color: Colors.white70,
-                      ),
-                    ),
+                if (provider.canKeyframeActiveLayer) ...[
+                  ValueListenableBuilder<int>(
+                    valueListenable: provider.playheadNotifier,
+                    builder: (context, _, __) {
+                      final hasKf = provider.hasKeyframeAtPlayhead;
+                      return GestureDetector(
+                        onTap: provider.toggleKeyframeAtPlayhead,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: hasKf
+                                ? AppTheme.amberHandle.withOpacity(0.2)
+                                : AppTheme.surfaceCard,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: hasKf ? AppTheme.amberHandle : AppTheme.stroke,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                hasKf ? Icons.diamond_rounded : Icons.diamond_outlined,
+                                size: 13,
+                                color: hasKf ? AppTheme.amberHandle : Colors.white,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                hasKf ? '-Key' : '+Key',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: hasKf ? AppTheme.amberHandle : Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
+                GestureDetector(
+                  onTap: () => provider.setActiveTool('canvas'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Icon(
+                      provider.currentProject?.aspectRatio.icon ??
+                          Icons.crop_free_rounded,
+                      size: 18,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  void _deleteSelected(EditorProvider provider) {
+    final key = provider.activeLayerKey;
+    if (key != null && key.startsWith('audio_')) {
+      provider.removeAudioTrack(key.substring(6));
+    } else if (key != null && key.startsWith('text_')) {
+      provider.removeTextLayer(key.substring(5));
+    } else if (key != null && key.startsWith('sticker_')) {
+      provider.removeStickerLayer(key.substring(8));
+    } else {
+      provider.removeClip(provider.selectedClipIndex);
+    }
   }
 
   Widget _buildActiveToolDrawer(BuildContext context, EditorProvider provider) {
@@ -306,18 +353,31 @@ class EditorScreen extends StatelessWidget {
   }
 
   Widget _buildEditingToolbar(BuildContext context, EditorProvider provider) {
-    final isMuted = provider.selectedClip?.isMuted ?? false;
+    final isMuted = provider.isActiveItemMuted;
     final tools = [
-      {'id': 'split', 'name': 'Split', 'icon': Icons.call_split_rounded},
       {'id': 'canvas', 'name': 'Canvas', 'icon': Icons.aspect_ratio_rounded},
       {'id': 'speed', 'name': 'Speed', 'icon': Icons.speed_rounded},
-      {'id': 'transition', 'name': 'Transitions', 'icon': Icons.auto_awesome_motion_rounded},
+      {
+        'id': 'transition',
+        'name': 'Transitions',
+        'icon': Icons.auto_awesome_motion_rounded,
+      },
+      {'id': 'split', 'name': 'Split', 'icon': Icons.content_cut_rounded},
       {'id': 'filters', 'name': 'Filters', 'icon': Icons.auto_fix_high_rounded},
+      {'id': 'delete', 'name': 'Delete', 'icon': Icons.delete_outline_rounded},
       {'id': 'music', 'name': 'Audio', 'icon': Icons.audiotrack_rounded},
       {'id': 'text', 'name': 'Text', 'icon': Icons.title_rounded},
+      {
+        'id': 'pip',
+        'name': 'PIP',
+        'icon': Icons.picture_in_picture_alt_rounded,
+      },
       {'id': 'stickers', 'name': 'Stickers', 'icon': Icons.layers_rounded},
-      {'id': 'mute', 'name': isMuted ? 'Unmute' : 'Mute', 'icon': isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded},
-      {'id': 'pip', 'name': 'PIP', 'icon': Icons.picture_in_picture_alt_rounded},
+      {
+        'id': 'mute',
+        'name': isMuted ? 'Unmute' : 'Mute',
+        'icon': isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+      },
       {'id': 'reverse', 'name': 'Reverse', 'icon': Icons.replay_rounded},
       {'id': 'rotate', 'name': 'Rotate', 'icon': Icons.rotate_right_rounded},
       {'id': 'flip', 'name': 'Flip', 'icon': Icons.flip_rounded},
@@ -341,38 +401,24 @@ class EditorScreen extends StatelessWidget {
           return GestureDetector(
             onTap: () {
               if (toolId == 'mute') {
-                provider.toggleMuteClip();
-                final muted = provider.selectedClip?.isMuted ?? false;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Row(
-                      children: [
-                        Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(muted ? 'Original video audio muted (0% volume)' : 'Original video audio unmuted'),
-                        ),
-                      ],
-                    ),
-                    duration: const Duration(milliseconds: 1200),
-                    backgroundColor: muted ? AppTheme.pinkNeon : AppTheme.primary,
-                  ),
-                );
+                provider.toggleMuteActiveItem();
               } else if (toolId == 'pip') {
                 _pickAndAddStickerImage(context, provider);
               } else if (toolId == 'split') {
-                provider.splitClipAtPlayhead();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Split clip at playhead'),
-                    duration: Duration(milliseconds: 1000),
-                    backgroundColor: AppTheme.primary,
-                  ),
-                );
+                provider.splitActiveLayerAtPlayhead();
+              } else if (toolId == 'delete') {
+                final canDelete = provider.activeLayerKey != null ||
+                    provider.selectedAudioTrack != null ||
+                    provider.selectedClipIndex > 0;
+                if (canDelete) {
+                  _deleteSelected(provider);
+                }
               } else if (toolId == 'text') {
-                showDialog(
-                  context: context,
-                  builder: (_) => TextEditorDialog(provider: provider),
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => TextAddScreen(provider: provider),
+                  ),
                 );
               } else if (toolId == 'rotate') {
                 provider.rotateClip(provider.selectedClipIndex);
@@ -380,13 +426,6 @@ class EditorScreen extends StatelessWidget {
                 provider.flipClip(provider.selectedClipIndex);
               } else if (toolId == 'reverse') {
                 provider.reverseClip(provider.selectedClipIndex);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Reversed clip playback! (Rewind Mode) ⏪'),
-                    duration: Duration(milliseconds: 1200),
-                    backgroundColor: AppTheme.primary,
-                  ),
-                );
               } else {
                 provider.setActiveTool(isSelected ? 'none' : toolId);
               }
@@ -395,7 +434,9 @@ class EditorScreen extends StatelessWidget {
               width: 58,
               margin: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
-                color: isSelected ? AppTheme.primary.withOpacity(0.18) : Colors.transparent,
+                color: isSelected
+                    ? AppTheme.primary.withOpacity(0.18)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -415,10 +456,14 @@ class EditorScreen extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 9.5,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
                       color: (toolId == 'mute' && isMuted)
                           ? AppTheme.pinkNeon
-                          : (isSelected ? Colors.white : AppTheme.textSecondary),
+                          : (isSelected
+                                ? Colors.white
+                                : AppTheme.textSecondary),
                     ),
                   ),
                 ],
@@ -449,12 +494,20 @@ class EditorScreen extends StatelessWidget {
                     SizedBox(width: 8),
                     Text(
                       'Stickers & Photo Overlays (PIP)',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Colors.white70),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 20,
+                    color: Colors.white70,
+                  ),
                   onPressed: () => provider.setActiveTool('none'),
                 ),
               ],
@@ -472,7 +525,10 @@ class EditorScreen extends StatelessWidget {
                   onTap: () => _pickAndAddStickerImage(context, provider),
                   child: Container(
                     margin: const EdgeInsets.only(right: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       gradient: AppTheme.accentGradient,
                       borderRadius: BorderRadius.circular(20),
@@ -486,11 +542,19 @@ class EditorScreen extends StatelessWidget {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_photo_alternate_rounded, size: 16, color: Colors.white),
+                        Icon(
+                          Icons.add_photo_alternate_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
                         SizedBox(width: 6),
                         Text(
                           '+ Photo Overlay',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ],
                     ),
@@ -513,7 +577,10 @@ class EditorScreen extends StatelessWidget {
                     },
                     child: Container(
                       margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: AppTheme.surfaceCard,
                         borderRadius: BorderRadius.circular(20),
@@ -522,7 +589,11 @@ class EditorScreen extends StatelessWidget {
                       child: Center(
                         child: Text(
                           badge,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -536,45 +607,106 @@ class EditorScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _pickAndAddStickerImage(BuildContext context, EditorProvider provider) async {
+  Future<void> _pickAndAddStickerImage(
+    BuildContext context,
+    EditorProvider provider,
+  ) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppTheme.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Add PIP Overlay',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.photo_library_rounded, size: 18),
+                      label: const Text('Photo PIP', style: TextStyle(fontSize: 13)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx, 'photo'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.videocam_rounded, size: 18),
+                      label: const Text('Video PIP', style: TextStyle(fontSize: 13)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.cyan,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx, 'video'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (choice == null) return;
+
     try {
       final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-      if (image != null) {
+      final XFile? file = choice == 'video'
+          ? await picker.pickVideo(source: ImageSource.gallery)
+          : await picker.pickImage(source: ImageSource.gallery);
+      if (file != null) {
         provider.addStickerLayer(
           StickerLayer(
             id: const Uuid().v4(),
-            content: image.path,
-            xPercent: 0.5,
-            yPercent: 0.4,
-            scale: 1.5,
+            content: file.path,
+            xPercent: 0.35,
+            yPercent: 0.25,
+            scale: 1.0,
             startOnTimelineMs: provider.currentTimeMs,
             durationMs: 5000,
           ),
         );
         provider.setActiveTool('none');
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Photo overlay added to video! Drag anywhere on screen.'),
-              backgroundColor: AppTheme.primary,
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
       }
     } catch (e) {
-      debugPrint('Error picking sticker image: $e');
+      debugPrint('Error picking PIP media: $e');
     }
   }
 
   void _showRenameDialog(BuildContext context, EditorProvider provider) {
-    final controller = TextEditingController(text: provider.currentProject?.name);
+    final controller = TextEditingController(
+      text: provider.currentProject?.name,
+    );
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceElevated,
-        title: const Text('Rename Project', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Rename Project',
+          style: TextStyle(color: Colors.white),
+        ),
         content: TextField(
           controller: controller,
           style: const TextStyle(color: Colors.white),
@@ -586,7 +718,10 @@ class EditorScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppTheme.textMuted)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppTheme.textMuted),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -618,30 +753,57 @@ class EditorScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.lightbulb_rounded, color: AppTheme.cyan, size: 22),
+                const Icon(
+                  Icons.lightbulb_rounded,
+                  color: AppTheme.cyan,
+                  size: 22,
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
                     'Quick Editing Tips (Zero Effort!)',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Colors.white70),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 20,
+                    color: Colors.white70,
+                  ),
                   onPressed: () => Navigator.pop(ctx),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            _tipRow('✂️ Cut & Split', 'Drag the red playhead to any frame, then tap "Split Here" on the timeline.'),
+            _tipRow(
+              '✂️ Cut & Split',
+              'Drag the red playhead to any frame, then tap "Split Here" on the timeline.',
+            ),
             const SizedBox(height: 10),
-            _tipRow('◀ Drag to Trim ▶', 'Tap any clip in the timeline and drag the yellow handles on its edges to shorten it.'),
+            _tipRow(
+              '◀ Drag to Trim ▶',
+              'Tap any clip in the timeline and drag the yellow handles on its edges to shorten it.',
+            ),
             const SizedBox(height: 10),
-            _tipRow('🎵 Add Music & SFX', 'Tap the empty audio track or the "Audio" button to add trending beats or funny sounds.'),
+            _tipRow(
+              '🎵 Add Music & SFX',
+              'Tap the empty audio track or the "Audio" button to add trending beats or funny sounds.',
+            ),
             const SizedBox(height: 10),
-            _tipRow('💬 Add Viral Text', 'Tap "Text" to add styled viral hooks and subtitles with 1 tap.'),
+            _tipRow(
+              '💬 Add Viral Text',
+              'Tap "Text" to add styled viral hooks and subtitles with 1 tap.',
+            ),
             const SizedBox(height: 10),
-            _tipRow('↩️ Undo Any Mistake', 'Made a mistake? Tap the ↩️ button on the timeline to revert instantly!'),
+            _tipRow(
+              '↩️ Undo Any Mistake',
+              'Made a mistake? Tap the ↩️ button on the timeline to revert instantly!',
+            ),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
@@ -673,11 +835,18 @@ class EditorScreen extends StatelessWidget {
         Expanded(
           child: RichText(
             text: TextSpan(
-              style: const TextStyle(fontSize: 13, height: 1.4, color: AppTheme.textSecondary),
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppTheme.textSecondary,
+              ),
               children: [
                 TextSpan(
                   text: '$title: ',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
                 TextSpan(text: desc),
               ],

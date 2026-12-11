@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../state/editor_provider.dart';
 import '../core/theme.dart';
 import '../core/constants.dart';
@@ -44,6 +46,8 @@ class _TimelineViewState extends State<TimelineView> {
   bool _isSyncingScroll = false;
 
   bool _isUserDraggingScroll = false;
+  String? _draggingOverlayKey;
+  int _dragOriginStartMs = 0;
 
   @override
   void initState() {
@@ -61,9 +65,12 @@ class _TimelineViewState extends State<TimelineView> {
   void _onPlayheadChanged() {
     if (!_scrollController.hasClients || _isUserDraggingScroll) return;
     // Only drive scroll programmatically during playback or explicit jump-to-start
-    if (!widget.provider.isPlaying && widget.provider.playheadNotifier.value != 0) return;
+    if (!widget.provider.isPlaying &&
+        widget.provider.playheadNotifier.value != 0)
+      return;
 
-    final targetOffset = (widget.provider.playheadNotifier.value / 1000.0) * _pixelsPerSecond;
+    final targetOffset =
+        (widget.provider.playheadNotifier.value / 1000.0) * _pixelsPerSecond;
     final maxScroll = _scrollController.position.maxScrollExtent;
     final clamped = targetOffset.clamp(0.0, maxScroll);
     if ((_scrollController.offset - clamped).abs() > 0.5) {
@@ -76,39 +83,47 @@ class _TimelineViewState extends State<TimelineView> {
   List<_TimelineOverlayItem> _collectOverlayItems(dynamic project) {
     final list = <_TimelineOverlayItem>[];
     for (final a in project.audioTracks) {
-      list.add(_TimelineOverlayItem(
-        key: 'audio_${a.id}',
-        title: a.title,
-        kind: 'audio',
-        color: AppTheme.amberHandle,
-        startMs: a.startOnTimelineMs,
-        durationMs: a.durationMs,
-        data: a,
-      ));
+      list.add(
+        _TimelineOverlayItem(
+          key: 'audio_${a.id}',
+          title: a.title,
+          kind: 'audio',
+          color: AppTheme.amberHandle,
+          startMs: a.startOnTimelineMs,
+          durationMs: a.durationMs,
+          data: a,
+        ),
+      );
     }
     for (final t in project.textLayers) {
-      list.add(_TimelineOverlayItem(
-        key: 'text_${t.id}',
-        title: t.text,
-        kind: 'text',
-        color: AppTheme.primaryLight,
-        startMs: t.startOnTimelineMs,
-        durationMs: t.durationMs,
-        data: t,
-      ));
+      list.add(
+        _TimelineOverlayItem(
+          key: 'text_${t.id}',
+          title: t.text,
+          kind: 'text',
+          color: AppTheme.primaryLight,
+          startMs: t.startOnTimelineMs,
+          durationMs: t.durationMs,
+          data: t,
+        ),
+      );
     }
     for (final s in project.stickerLayers) {
       final isFilePath = s.content.contains('/') || s.content.contains('\\');
-      final displayTitle = isFilePath ? 'PIP: ${s.content.split(RegExp(r'[/\\]')).last}' : s.content;
-      list.add(_TimelineOverlayItem(
-        key: 'sticker_${s.id}',
-        title: displayTitle,
-        kind: 'sticker',
-        color: AppTheme.emeraldGreen,
-        startMs: s.startOnTimelineMs,
-        durationMs: s.durationMs,
-        data: s,
-      ));
+      final displayTitle = isFilePath
+          ? 'PIP: ${s.content.split(RegExp(r'[/\\]')).last}'
+          : s.content;
+      list.add(
+        _TimelineOverlayItem(
+          key: 'sticker_${s.id}',
+          title: displayTitle,
+          kind: 'sticker',
+          color: AppTheme.emeraldGreen,
+          startMs: s.startOnTimelineMs,
+          durationMs: s.durationMs,
+          data: s,
+        ),
+      );
     }
     return list;
   }
@@ -121,9 +136,12 @@ class _TimelineViewState extends State<TimelineView> {
     final totalSeconds = (project.totalDurationMs / 1000).clamp(1.0, 600.0);
     double actualClipsWidth = 0.0;
     for (int i = 0; i < project.clips.length; i++) {
-      final w = ((project.clips[i].effectiveDurationMs / 1000) * _pixelsPerSecond).clamp(55.0, 1200.0);
+      final w =
+          ((project.clips[i].effectiveDurationMs / 1000) * _pixelsPerSecond)
+              .clamp(55.0, 1200.0);
       actualClipsWidth += w + 4.0; // +4 for horizontal margin (2 each side)
-      if (i < project.clips.length - 1) actualClipsWidth += 26.0; // transition badge
+      if (i < project.clips.length - 1)
+        actualClipsWidth += 22.0; // transition square badge
     }
     final timelineWidth = actualClipsWidth > (totalSeconds * _pixelsPerSecond)
         ? actualClipsWidth
@@ -135,22 +153,27 @@ class _TimelineViewState extends State<TimelineView> {
       final requested = widget.provider.activeLayerKey;
       if (requested != null && overlays.any((o) => o.key == requested)) {
         effectiveActiveKey = requested;
-      } else {
-        effectiveActiveKey = overlays.last.key;
       }
     }
 
-    final collapsedItems = overlays.where((o) => o.key != effectiveActiveKey).toList();
-    final expandedItem = overlays.where((o) => o.key == effectiveActiveKey).firstOrNull;
+    String? effectiveActiveKind;
+    if (effectiveActiveKey != null) {
+      effectiveActiveKind = overlays.firstWhere((o) => o.key == effectiveActiveKey).kind;
+    }
+
+    final collapsedItems = overlays
+        .where((o) => o.kind != effectiveActiveKind)
+        .toList();
+    final expandedItems = overlays
+        .where((o) => o.kind == effectiveActiveKind)
+        .toList();
     final isOriginalMuted = widget.provider.selectedClip?.isMuted ?? false;
 
     return Container(
       height: 158,
       decoration: const BoxDecoration(
         color: AppTheme.background,
-        border: Border(
-          top: BorderSide(color: AppTheme.stroke, width: 0.6),
-        ),
+        border: Border(top: BorderSide(color: AppTheme.stroke, width: 0.6)),
       ),
       child: Column(
         children: [
@@ -167,22 +190,29 @@ class _TimelineViewState extends State<TimelineView> {
                         if (_isSyncingScroll || !_scrollController.hasClients) {
                           return false;
                         }
-                        if (notification is ScrollStartNotification && notification.dragDetails != null) {
+                        if (notification is ScrollStartNotification &&
+                            notification.dragDetails != null) {
                           // User grabbed the timeline — pause playback so they can scrub immediately
                           _isUserDraggingScroll = true;
                           if (widget.provider.isPlaying) {
                             widget.provider.pause();
                           }
-                        } else if (notification is ScrollUpdateNotification && _isUserDraggingScroll) {
-                          final newMs = ((_scrollController.offset / _pixelsPerSecond) * 1000)
-                              .round()
-                              .clamp(0, project.totalDurationMs);
+                        } else if (notification is ScrollUpdateNotification &&
+                            _isUserDraggingScroll) {
+                          final newMs =
+                              ((_scrollController.offset / _pixelsPerSecond) *
+                                      1000)
+                                  .round()
+                                  .clamp(0, project.totalDurationMs);
                           widget.provider.scrubTo(newMs);
-                        } else if (notification is ScrollEndNotification && _isUserDraggingScroll) {
+                        } else if (notification is ScrollEndNotification &&
+                            _isUserDraggingScroll) {
                           _isUserDraggingScroll = false;
-                          final finalMs = ((_scrollController.offset / _pixelsPerSecond) * 1000)
-                              .round()
-                              .clamp(0, project.totalDurationMs);
+                          final finalMs =
+                              ((_scrollController.offset / _pixelsPerSecond) *
+                                      1000)
+                                  .round()
+                                  .clamp(0, project.totalDurationMs);
                           widget.provider.seekTo(finalMs);
                         }
                         return false;
@@ -203,20 +233,30 @@ class _TimelineViewState extends State<TimelineView> {
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: collapsedItems
-                                        .map((item) => _buildCollapsedLine(item, timelineWidth))
+                                        .map(
+                                          (item) => _buildCollapsedLine(
+                                            item,
+                                            timelineWidth,
+                                          ),
+                                        )
                                         .toList(),
                                   ),
                                 ),
 
-                              // B. Single Expanded Active Secondary Layer (Audio / Text / Sticker)
-                              if (expandedItem != null) ...[
+                              // B. Expanded Active Secondary Track Row (keeps split segments side-by-side)
+                              if (expandedItems.isNotEmpty) ...[
                                 SizedBox(
                                   height: 28,
                                   width: timelineWidth,
-                                  child: _buildExpandedOverlayBar(expandedItem, timelineWidth),
+                                  child: Stack(
+                                    children: expandedItems
+                                        .map((item) => _buildExpandedOverlayBar(item, timelineWidth))
+                                        .toList(),
+                                  ),
                                 ),
                                 const SizedBox(height: 6),
                               ],
@@ -265,20 +305,29 @@ class _TimelineViewState extends State<TimelineView> {
                           GestureDetector(
                             onTap: () => widget.provider.toggleMuteClip(),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
+                              ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    isOriginalMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                                    isOriginalMuted
+                                        ? Icons.volume_off_rounded
+                                        : Icons.volume_up_rounded,
                                     size: 16,
-                                    color: isOriginalMuted ? AppTheme.redPlayhead : Colors.white70,
+                                    color: isOriginalMuted
+                                        ? AppTheme.redPlayhead
+                                        : Colors.white70,
                                   ),
                                   Text(
                                     isOriginalMuted ? 'Muted' : 'Mute',
                                     style: TextStyle(
                                       fontSize: 8,
-                                      color: isOriginalMuted ? AppTheme.redPlayhead : Colors.white54,
+                                      color: isOriginalMuted
+                                          ? AppTheme.redPlayhead
+                                          : Colors.white54,
                                     ),
                                   ),
                                 ],
@@ -302,7 +351,11 @@ class _TimelineViewState extends State<TimelineView> {
                                   ),
                                 ],
                               ),
-                              child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                              child: const Icon(
+                                Icons.add_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                             ),
                           ),
                         ],
@@ -330,23 +383,37 @@ class _TimelineViewState extends State<TimelineView> {
                       InkWell(
                         onTap: () {
                           setState(() {
-                            _pixelsPerSecond = (_pixelsPerSecond - 8.0).clamp(18.0, 70.0);
+                            _pixelsPerSecond = (_pixelsPerSecond - 8.0).clamp(
+                              18.0,
+                              70.0,
+                            );
                           });
                         },
                         child: const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Icon(Icons.zoom_out, size: 14, color: Colors.white38),
+                          child: Icon(
+                            Icons.zoom_out,
+                            size: 14,
+                            color: Colors.white38,
+                          ),
                         ),
                       ),
                       InkWell(
                         onTap: () {
                           setState(() {
-                            _pixelsPerSecond = (_pixelsPerSecond + 8.0).clamp(18.0, 70.0);
+                            _pixelsPerSecond = (_pixelsPerSecond + 8.0).clamp(
+                              18.0,
+                              70.0,
+                            );
                           });
                         },
                         child: const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Icon(Icons.zoom_in, size: 14, color: Colors.white38),
+                          child: Icon(
+                            Icons.zoom_in,
+                            size: 14,
+                            color: Colors.white38,
+                          ),
                         ),
                       ),
                     ],
@@ -386,8 +453,11 @@ class _TimelineViewState extends State<TimelineView> {
   }
 
   Widget _buildCollapsedLine(_TimelineOverlayItem item, double timelineWidth) {
-    final left = (item.startMs / 1000.0) * _pixelsPerSecond;
-    final width = ((item.durationMs / 1000.0) * _pixelsPerSecond).clamp(40.0, timelineWidth);
+    final width = ((item.durationMs / 1000.0) * _pixelsPerSecond)
+        .clamp(40.0, math.max(40.0, timelineWidth))
+        .toDouble();
+    final maxLeft = math.max(0.0, timelineWidth - 40.0);
+    final left = ((item.startMs / 1000.0) * _pixelsPerSecond).clamp(0.0, maxLeft);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -397,7 +467,7 @@ class _TimelineViewState extends State<TimelineView> {
         width: timelineWidth,
         alignment: Alignment.centerLeft,
         child: Container(
-          margin: EdgeInsets.only(left: left.clamp(0.0, (timelineWidth - 40).clamp(0.0, timelineWidth))),
+          margin: EdgeInsets.only(left: left),
           width: width,
           height: 3.5,
           decoration: BoxDecoration(
@@ -409,107 +479,224 @@ class _TimelineViewState extends State<TimelineView> {
     );
   }
 
-  Widget _buildExpandedOverlayBar(_TimelineOverlayItem item, double timelineWidth) {
-    final left = (item.startMs / 1000.0) * _pixelsPerSecond;
-    final width = ((item.durationMs / 1000.0) * _pixelsPerSecond).clamp(110.0, timelineWidth);
+  Widget _buildExpandedOverlayBar(
+    _TimelineOverlayItem item,
+    double timelineWidth,
+  ) {
+    final width = ((item.durationMs / 1000.0) * _pixelsPerSecond)
+        .clamp(36.0, math.max(36.0, timelineWidth))
+        .toDouble();
+    final maxLeft = math.max(0.0, timelineWidth - width);
+    final left = ((item.startMs / 1000.0) * _pixelsPerSecond).clamp(0.0, maxLeft);
+    final isLayerActive = widget.provider.activeLayerKey == item.key;
+    final isDragging = _draggingOverlayKey == item.key;
 
     IconData icon = Icons.music_note_rounded;
     if (item.kind == 'text') icon = Icons.title_rounded;
     if (item.kind == 'sticker') icon = Icons.layers_rounded;
 
-    return Stack(
-      children: [
-        Positioned(
-          left: left.clamp(0.0, (timelineWidth - 110).clamp(0.0, timelineWidth)),
-          top: 0,
-          bottom: 0,
-          width: width,
-          child: GestureDetector(
+    return Positioned(
+      left: left,
+      top: 0,
+      bottom: 0,
+      width: width,
+      child: GestureDetector(
             onTap: () {
-              if (item.kind == 'text') {
-                showDialog(
-                  context: context,
-                  builder: (_) => TextEditorDialog(
-                    provider: widget.provider,
-                    existingLayer: item.data,
-                  ),
-                );
-              } else {
-                widget.provider.setActiveLayer(item.key);
+              widget.provider.setActiveLayer(item.key);
+            },
+            onLongPressStart: (_) {
+              HapticFeedback.mediumImpact();
+              setState(() {
+                _draggingOverlayKey = item.key;
+                _dragOriginStartMs = item.startMs;
+              });
+            },
+            onLongPressMoveUpdate: (details) {
+              if (_draggingOverlayKey != item.key) return;
+              final deltaMs = ((details.offsetFromOrigin.dx / _pixelsPerSecond) * 1000).round();
+              widget.provider.moveOverlayLayer(item.key, _dragOriginStartMs + deltaMs);
+            },
+            onLongPressEnd: (_) {
+              if (_draggingOverlayKey == item.key) {
+                widget.provider.moveOverlayLayer(item.key, item.startMs, save: true);
+                setState(() => _draggingOverlayKey = null);
               }
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
-                color: item.color.withOpacity(0.22),
+                color: isDragging
+                    ? item.color.withOpacity(0.38)
+                    : (isLayerActive ? item.color.withOpacity(0.24) : item.color.withOpacity(0.10)),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: item.color, width: 1.5),
+                border: Border.all(
+                  color: isDragging
+                      ? Colors.white
+                      : (isLayerActive ? item.color : item.color.withOpacity(0.45)),
+                  width: isDragging ? 2.0 : (isLayerActive ? 1.8 : 1.0),
+                ),
+                boxShadow: isDragging
+                    ? [
+                        BoxShadow(
+                          color: item.color.withOpacity(0.5),
+                          blurRadius: 8,
+                        ),
+                      ]
+                    : null,
               ),
-              child: Row(
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
                 children: [
-                  Icon(icon, size: 13, color: item.color),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
+                  Positioned.fill(
+                    left: isLayerActive ? 20 : 8,
+                    right: isLayerActive ? 20 : 8,
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 13, color: item.color),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        if (item.kind == 'text' && isLayerActive)
+                          InkWell(
+                            onTap: () {
+                              showDialog(
+                                context: context,
+                                builder: (_) => TextEditorDialog(
+                                  provider: widget.provider,
+                                  existingLayer: item.data,
+                                ),
+                              );
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(
+                                Icons.edit_rounded,
+                                size: 13,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ),
+                        if (item.kind == 'audio') ...[
+                          InkWell(
+                            onTap: () =>
+                                widget.provider.toggleMuteAudioTrack(item.data.id),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(
+                                item.data.isMuted
+                                    ? Icons.volume_off_rounded
+                                    : Icons.volume_up_rounded,
+                                size: 14,
+                                color: item.data.isMuted
+                                    ? AppTheme.redPlayhead
+                                    : Colors.white,
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => widget.provider.setActiveTool('music'),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(
+                                Icons.swap_horiz_rounded,
+                                size: 14,
+                                color: AppTheme.cyan,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (item.kind == 'audio') ...[
-                    InkWell(
-                      onTap: () => widget.provider.toggleMuteAudioTrack(item.data.id),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Icon(
-                          item.data.isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                          size: 14,
-                          color: item.data.isMuted ? AppTheme.redPlayhead : Colors.white,
+
+                  // Keyframe diamond markers along the overlay bar
+                  if (item.kind == 'sticker' || item.kind == 'text')
+                    for (final kf in item.data.keyframes)
+                      Positioned(
+                        left: ((kf.offsetMs / 1000.0) * _pixelsPerSecond)
+                            .clamp(6.0, math.max(6.0, width - 14.0)),
+                        bottom: 2,
+                        child: IgnorePointer(
+                          child: Transform.rotate(
+                            angle: 0.785398,
+                            child: Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: AppTheme.amberHandle,
+                                border: Border.all(color: Colors.black, width: 0.6),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                  // Left trim handle (<) when active
+                  if (isLayerActive)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 16,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragUpdate: (details) {
+                          final deltaMs = ((details.delta.dx / _pixelsPerSecond) * 1000).round();
+                          final endMs = item.startMs + item.durationMs;
+                          final newStart = (item.startMs + deltaMs).clamp(0, endMs - 400);
+                          final newDur = endMs - newStart;
+                          widget.provider.trimOverlayLayer(item.key, newStart, newDur);
+                        },
+                        onHorizontalDragEnd: (_) {
+                          widget.provider.trimOverlayLayer(item.key, item.startMs, item.durationMs, save: true);
+                        },
+                        child: Container(
+                          color: item.color,
+                          child: const Center(
+                            child: Icon(Icons.chevron_left, size: 14, color: Colors.black),
+                          ),
                         ),
                       ),
                     ),
-                    InkWell(
-                      onTap: () => widget.provider.setActiveTool('music'),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4),
-                        child: Icon(Icons.swap_horiz_rounded, size: 14, color: AppTheme.cyan),
+
+                  // Right trim handle (>) when active
+                  if (isLayerActive)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 16,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragUpdate: (details) {
+                          final deltaMs = ((details.delta.dx / _pixelsPerSecond) * 1000).round();
+                          final newDur = (item.durationMs + deltaMs).clamp(400, 600000);
+                          widget.provider.trimOverlayLayer(item.key, item.startMs, newDur);
+                        },
+                        onHorizontalDragEnd: (_) {
+                          widget.provider.trimOverlayLayer(item.key, item.startMs, item.durationMs, save: true);
+                        },
+                        child: Container(
+                          color: item.color,
+                          child: const Center(
+                            child: Icon(Icons.chevron_right, size: 14, color: Colors.black),
+                          ),
+                        ),
                       ),
                     ),
-                    InkWell(
-                      onTap: () => widget.provider.removeAudioTrack(item.data.id),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 3),
-                        child: Icon(Icons.delete_outline_rounded, size: 14, color: AppTheme.redPlayhead),
-                      ),
-                    ),
-                  ] else if (item.kind == 'text') ...[
-                    InkWell(
-                      onTap: () => widget.provider.removeTextLayer(item.data.id),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 3),
-                        child: Icon(Icons.delete_outline_rounded, size: 14, color: AppTheme.redPlayhead),
-                      ),
-                    ),
-                  ] else if (item.kind == 'sticker') ...[
-                    InkWell(
-                      onTap: () => widget.provider.removeStickerLayer(item.data.id),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 3),
-                        child: Icon(Icons.delete_outline_rounded, size: 14, color: AppTheme.redPlayhead),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
           ),
-        ),
-      ],
     );
   }
 
@@ -519,16 +706,22 @@ class _TimelineViewState extends State<TimelineView> {
       children: [
         for (int i = 0; i < project.clips.length; i++) ...[
           _buildClipBlock(i, project.clips[i]),
-          if (i < project.clips.length - 1) _buildTransitionBadge(i, project.clips[i]),
+          if (i < project.clips.length - 1)
+            _buildTransitionBadge(i, project.clips[i]),
         ],
       ],
     );
   }
 
   Widget _buildClipBlock(int index, dynamic clip) {
-    final isSelected = widget.provider.selectedAudioTrackId == null &&
+    final isSelected =
+        widget.provider.activeLayerKey == null &&
+        widget.provider.selectedAudioTrackId == null &&
         widget.provider.selectedClipIndex == index;
-    final width = ((clip.effectiveDurationMs / 1000) * _pixelsPerSecond).clamp(55.0, 1200.0);
+    final width = ((clip.effectiveDurationMs / 1000) * _pixelsPerSecond).clamp(
+      55.0,
+      1200.0,
+    );
 
     return GestureDetector(
       onTap: () => widget.provider.selectClip(index),
@@ -570,7 +763,11 @@ class _TimelineViewState extends State<TimelineView> {
                           margin: const EdgeInsets.only(right: 2),
                           color: Colors.white12,
                           child: const Center(
-                            child: Icon(Icons.movie_outlined, size: 14, color: Colors.white30),
+                            child: Icon(
+                              Icons.movie_outlined,
+                              size: 14,
+                              color: Colors.white30,
+                            ),
                           ),
                         ),
                       ),
@@ -590,9 +787,20 @@ class _TimelineViewState extends State<TimelineView> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onHorizontalDragUpdate: (details) {
-                    final deltaMs = ((details.delta.dx / _pixelsPerSecond) * 1000 * clip.speed).round();
-                    final newTrimStart = (clip.trimStartMs + deltaMs).clamp(0, clip.trimEndMs - 300);
-                    widget.provider.updateTrim(index, newTrimStart, clip.trimEndMs);
+                    final deltaMs =
+                        ((details.delta.dx / _pixelsPerSecond) *
+                                1000 *
+                                clip.speed)
+                            .round();
+                    final newTrimStart = (clip.trimStartMs + deltaMs).clamp(
+                      0,
+                      clip.trimEndMs - 300,
+                    );
+                    widget.provider.updateTrim(
+                      index,
+                      newTrimStart,
+                      clip.trimEndMs,
+                    );
                   },
                   child: Container(
                     decoration: const BoxDecoration(
@@ -603,7 +811,11 @@ class _TimelineViewState extends State<TimelineView> {
                       ),
                     ),
                     child: const Center(
-                      child: Icon(Icons.chevron_left, size: 16, color: Colors.black),
+                      child: Icon(
+                        Icons.chevron_left,
+                        size: 16,
+                        color: Colors.black,
+                      ),
                     ),
                   ),
                 ),
@@ -619,9 +831,20 @@ class _TimelineViewState extends State<TimelineView> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onHorizontalDragUpdate: (details) {
-                    final deltaMs = ((details.delta.dx / _pixelsPerSecond) * 1000 * clip.speed).round();
-                    final newTrimEnd = (clip.trimEndMs + deltaMs).clamp(clip.trimStartMs + 300, clip.durationMs);
-                    widget.provider.updateTrim(index, clip.trimStartMs, newTrimEnd);
+                    final deltaMs =
+                        ((details.delta.dx / _pixelsPerSecond) *
+                                1000 *
+                                clip.speed)
+                            .round();
+                    final newTrimEnd = (clip.trimEndMs + deltaMs).clamp(
+                      clip.trimStartMs + 300,
+                      clip.durationMs,
+                    );
+                    widget.provider.updateTrim(
+                      index,
+                      clip.trimStartMs,
+                      newTrimEnd,
+                    );
                   },
                   child: Container(
                     decoration: const BoxDecoration(
@@ -632,7 +855,11 @@ class _TimelineViewState extends State<TimelineView> {
                       ),
                     ),
                     child: const Center(
-                      child: Icon(Icons.chevron_right, size: 16, color: Colors.black),
+                      child: Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: Colors.black,
+                      ),
                     ),
                   ),
                 ),
@@ -663,7 +890,10 @@ class _TimelineViewState extends State<TimelineView> {
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(4),
@@ -680,7 +910,10 @@ class _TimelineViewState extends State<TimelineView> {
                   if (clip.speed != 1.0) ...[
                     const SizedBox(width: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: AppTheme.primary.withOpacity(0.4),
                         borderRadius: BorderRadius.circular(4),
@@ -695,28 +928,6 @@ class _TimelineViewState extends State<TimelineView> {
                       ),
                     ),
                   ],
-                  const Spacer(),
-                  if (isSelected && width > 170)
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.85),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: AppTheme.amberHandle.withOpacity(0.4), width: 0.8),
-                        ),
-                        child: const Text(
-                          '◀ Drag to Trim ▶',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 7.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.amberHandle,
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -728,23 +939,29 @@ class _TimelineViewState extends State<TimelineView> {
 
   Widget _buildTransitionBadge(int index, dynamic clip) {
     final hasTransition = clip.transition != VideoTransitionType.none;
-    return GestureDetector(
-      onTap: () {
-        widget.provider.selectClip(index);
-        widget.provider.setActiveTool('transition');
-      },
-      child: Container(
-        width: 22,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
-          color: hasTransition ? AppTheme.primary : AppTheme.surfaceCard,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white24, width: 1),
-        ),
-        child: Icon(
-          hasTransition ? clip.transition.icon : Icons.hourglass_empty,
-          size: 11,
-          color: Colors.white,
+    return Center(
+      child: GestureDetector(
+        onTap: () {
+          widget.provider.selectClip(index);
+          widget.provider.setActiveTool('transition');
+        },
+        child: Container(
+          width: 18,
+          height: 18,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          decoration: BoxDecoration(
+            color: hasTransition ? AppTheme.primary : Colors.white,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: hasTransition ? AppTheme.primaryLight : Colors.black26,
+              width: 1,
+            ),
+          ),
+          child: Icon(
+            hasTransition ? clip.transition.icon : Icons.linear_scale_rounded,
+            size: 11,
+            color: hasTransition ? Colors.white : Colors.black87,
+          ),
         ),
       ),
     );

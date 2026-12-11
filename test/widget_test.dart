@@ -10,7 +10,7 @@ import 'package:vidcut/core/constants.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('VidCut app smoke test & beginner UI presence', (WidgetTester tester) async {
+  testWidgets('Klypzo app smoke test & beginner UI presence', (WidgetTester tester) async {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -21,7 +21,7 @@ void main() {
     );
 
     // Verify Brand title & Beginner UI cues
-    expect(find.text('VidCut'), findsOneWidget);
+    expect(find.text('Klypzo'), findsOneWidget);
     expect(find.text('Easy Guide'), findsOneWidget);
     expect(find.text('1-Tap Viral Reel Presets'), findsOneWidget);
   });
