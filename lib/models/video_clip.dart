@@ -1,5 +1,6 @@
 import '../core/constants.dart';
 import '../core/sample_assets.dart';
+import 'keyframe.dart';
 import 'package:uuid/uuid.dart';
 
 class VideoClip {
@@ -21,6 +22,10 @@ class VideoClip {
   int rotationDegrees;
   bool isFlippedHorizontally;
   VideoTransitionType transition;
+  double transformScale;
+  double transformOffsetX;
+  double transformOffsetY;
+  List<OverlayKeyframe> keyframes;
 
   VideoClip({
     required this.id,
@@ -41,7 +46,12 @@ class VideoClip {
     this.rotationDegrees = 0,
     this.isFlippedHorizontally = false,
     this.transition = VideoTransitionType.none,
-  }) : trimEndMs = trimEndMs ?? durationMs;
+    this.transformScale = 1.0,
+    this.transformOffsetX = 0.0,
+    this.transformOffsetY = 0.0,
+    List<OverlayKeyframe>? keyframes,
+  }) : trimEndMs = trimEndMs ?? durationMs,
+       keyframes = keyframes ?? [];
 
   int get effectiveDurationMs {
     final raw = (trimEndMs - trimStartMs).clamp(200, durationMs);
@@ -76,6 +86,10 @@ class VideoClip {
     int? rotationDegrees,
     bool? isFlippedHorizontally,
     VideoTransitionType? transition,
+    double? transformScale,
+    double? transformOffsetX,
+    double? transformOffsetY,
+    List<OverlayKeyframe>? keyframes,
   }) {
     return VideoClip(
       id: id ?? this.id,
@@ -94,8 +108,13 @@ class VideoClip {
       contrast: contrast ?? this.contrast,
       saturation: saturation ?? this.saturation,
       rotationDegrees: rotationDegrees ?? this.rotationDegrees,
-      isFlippedHorizontally: isFlippedHorizontally ?? this.isFlippedHorizontally,
+      isFlippedHorizontally:
+          isFlippedHorizontally ?? this.isFlippedHorizontally,
       transition: transition ?? this.transition,
+      transformScale: transformScale ?? this.transformScale,
+      transformOffsetX: transformOffsetX ?? this.transformOffsetX,
+      transformOffsetY: transformOffsetY ?? this.transformOffsetY,
+      keyframes: keyframes ?? this.keyframes.map((k) => k.copyWith()).toList(),
     );
   }
 
@@ -118,6 +137,10 @@ class VideoClip {
     'rotationDegrees': rotationDegrees,
     'isFlippedHorizontally': isFlippedHorizontally,
     'transition': transition.name,
+    'transformScale': transformScale,
+    'transformOffsetX': transformOffsetX,
+    'transformOffsetY': transformOffsetY,
+    'keyframes': keyframes.map((k) => k.toJson()).toList(),
   };
 
   factory VideoClip.fromJson(Map<String, dynamic> json) {
@@ -139,6 +162,18 @@ class VideoClip {
       saturation: (json['saturation'] as num?)?.toDouble() ?? 1.0,
       rotationDegrees: json['rotationDegrees'] ?? 0,
       isFlippedHorizontally: json['isFlippedHorizontally'] ?? false,
+      transformScale: (json['transformScale'] as num?)?.toDouble() ?? 1.0,
+      transformOffsetX: (json['transformOffsetX'] as num?)?.toDouble() ?? 0.0,
+      transformOffsetY: (json['transformOffsetY'] as num?)?.toDouble() ?? 0.0,
+      keyframes:
+          (json['keyframes'] as List<dynamic>?)
+              ?.map(
+                (e) => OverlayKeyframe.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList() ??
+          [],
       transition: VideoTransitionType.values.firstWhere(
         (t) => t.name == json['transition'],
         orElse: () => VideoTransitionType.none,

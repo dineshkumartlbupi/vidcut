@@ -58,22 +58,58 @@ class VideoPlayerViewport extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               // 1. Video or Fallback Thumbnail Canvas with Live Filter Matrix
-              ColorFiltered(
-                colorFilter: ColorFilter.matrix(filter.matrix),
-                child: _buildVideoContent(clip),
+              //    (Main clip keyframe transform: scale / pan / rotation interpolated per frame)
+              ValueListenableBuilder<int>(
+                valueListenable: provider.playheadNotifier,
+                builder: (context, timeMs, _) {
+                  var scale = clip?.transformScale ?? 1.0;
+                  var dx = clip?.transformOffsetX ?? 0.0;
+                  var dy = clip?.transformOffsetY ?? 0.0;
+                  double? rotationRadians;
+                  if (clip != null && clip.keyframes.isNotEmpty) {
+                    var clipStart = 0;
+                    for (final c in project.clips) {
+                      if (c.id == clip.id) break;
+                      clipStart += c.effectiveDurationMs;
+                    }
+                    final offset = (timeMs - clipStart).clamp(
+                      0,
+                      clip.effectiveDurationMs,
+                    );
+                    final kf = OverlayKeyframe.interpolate(
+                      clip.keyframes,
+                      offset,
+                    );
+                    if (kf != null) {
+                      scale = kf.scale;
+                      dx = kf.xPercent;
+                      dy = kf.yPercent;
+                      rotationRadians = kf.rotation;
+                    }
+                  }
+                  return Transform.translate(
+                    offset: Offset(dx * canvasW, dy * canvasH),
+                    child: Transform.scale(
+                      scale: scale,
+                      child: ColorFiltered(
+                        colorFilter: ColorFilter.matrix(filter.matrix),
+                        child: _buildVideoContent(
+                          clip,
+                          rotationRadians: rotationRadians,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
 
               // 2. Background Tap (Deselects active PIP/overlay first, otherwise Play/Pause)
+              //    + Pinch/Drag to transform main content (auto-records keyframe when present)
               Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: () {
-                    if (provider.activeLayerKey != null) {
-                      provider.setActiveLayer(null);
-                    } else {
-                      provider.togglePlay();
-                    }
-                  },
+                child: _MainContentGestureDetector(
+                  provider: provider,
+                  canvasWidth: canvasW,
+                  canvasHeight: canvasH,
                 ),
               ),
 
@@ -88,35 +124,67 @@ class VideoPlayerViewport extends StatelessWidget {
                       ...project.textLayers.map((textLayer) {
                         final isActive =
                             timeMs >= textLayer.startOnTimelineMs &&
-                            timeMs <= (textLayer.startOnTimelineMs + textLayer.durationMs);
+                            timeMs <=
+                                (textLayer.startOnTimelineMs +
+                                    textLayer.durationMs);
                         if (!isActive) return const SizedBox.shrink();
 
-                        final offsetMs = (timeMs - textLayer.startOnTimelineMs).clamp(0, textLayer.durationMs);
-                        final kf = OverlayKeyframe.interpolate(textLayer.keyframes, offsetMs);
+                        final offsetMs = (timeMs - textLayer.startOnTimelineMs)
+                            .clamp(0, textLayer.durationMs);
+                        final kf = OverlayKeyframe.interpolate(
+                          textLayer.keyframes,
+                          offsetMs,
+                        );
                         final xPct = kf?.xPercent ?? textLayer.xPercent;
                         final yPct = kf?.yPercent ?? textLayer.yPercent;
 
                         return Positioned(
-                          left: (xPct * canvasW).clamp(8.0, (canvasW - 60).clamp(8.0, canvasW)),
-                          top: (yPct * canvasH).clamp(8.0, (canvasH - 36).clamp(8.0, canvasH)),
+                          left: (xPct * canvasW).clamp(
+                            8.0,
+                            (canvasW - 60).clamp(8.0, canvasW),
+                          ),
+                          top: (yPct * canvasH).clamp(
+                            8.0,
+                            (canvasH - 36).clamp(8.0, canvasH),
+                          ),
                           child: GestureDetector(
-                            onTap: () => provider.setActiveLayer('text_${textLayer.id}'),
+                            onTap: () =>
+                                provider.setActiveLayer('text_${textLayer.id}'),
                             onPanUpdate: (details) {
-                              textLayer.xPercent = (textLayer.xPercent + details.delta.dx / canvasW).clamp(0.05, 0.92);
-                              textLayer.yPercent = (textLayer.yPercent + details.delta.dy / canvasH).clamp(0.05, 0.92);
-                              provider.recordAutoKeyframeIfPresent('text_${textLayer.id}');
+                              textLayer.xPercent =
+                                  (textLayer.xPercent +
+                                          details.delta.dx / canvasW)
+                                      .clamp(0.05, 0.92);
+                              textLayer.yPercent =
+                                  (textLayer.yPercent +
+                                          details.delta.dy / canvasH)
+                                      .clamp(0.05, 0.92);
+                              provider.recordAutoKeyframeIfPresent(
+                                'text_${textLayer.id}',
+                              );
                             },
                             onPanEnd: (_) => provider.saveCurrentProject(),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
-                                color: textLayer.hasBackground ? textLayer.backgroundColor : Colors.transparent,
+                                color: textLayer.hasBackground
+                                    ? textLayer.backgroundColor
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: provider.activeLayerKey == 'text_${textLayer.id}'
+                                  color:
+                                      provider.activeLayerKey ==
+                                          'text_${textLayer.id}'
                                       ? AppTheme.amberHandle
                                       : Colors.white24,
-                                  width: provider.activeLayerKey == 'text_${textLayer.id}' ? 1.5 : 1,
+                                  width:
+                                      provider.activeLayerKey ==
+                                          'text_${textLayer.id}'
+                                      ? 1.5
+                                      : 1,
                                 ),
                               ),
                               child: Text(
@@ -124,10 +192,18 @@ class VideoPlayerViewport extends StatelessWidget {
                                 style: TextStyle(
                                   color: textLayer.color,
                                   fontSize: textLayer.fontSize * 0.7,
-                                  fontWeight: textLayer.isBold ? FontWeight.bold : FontWeight.normal,
-                                  fontStyle: textLayer.isItalic ? FontStyle.italic : FontStyle.normal,
+                                  fontWeight: textLayer.isBold
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  fontStyle: textLayer.isItalic
+                                      ? FontStyle.italic
+                                      : FontStyle.normal,
                                   shadows: const [
-                                    Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1)),
+                                    Shadow(
+                                      color: Colors.black,
+                                      blurRadius: 4,
+                                      offset: Offset(1, 1),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -140,7 +216,9 @@ class VideoPlayerViewport extends StatelessWidget {
                       ...project.stickerLayers.map((sticker) {
                         final isActive =
                             timeMs >= sticker.startOnTimelineMs &&
-                            timeMs <= (sticker.startOnTimelineMs + sticker.durationMs);
+                            timeMs <=
+                                (sticker.startOnTimelineMs +
+                                    sticker.durationMs);
                         if (!isActive) return const SizedBox.shrink();
 
                         return _InteractivePipOverlay(
@@ -168,7 +246,7 @@ class VideoPlayerViewport extends StatelessWidget {
     );
   }
 
-  Widget _buildVideoContent(dynamic clip) {
+  Widget _buildVideoContent(dynamic clip, {double? rotationRadians}) {
     // 1. Photo / Image Slide Clip
     if (clip != null && clip.isImage) {
       Widget imageWidget;
@@ -214,7 +292,9 @@ class VideoPlayerViewport extends StatelessWidget {
       }
 
       return Transform.rotate(
-        angle: (clip?.rotationDegrees ?? 0) * (3.1415926535 / 180),
+        angle:
+            rotationRadians ??
+            (clip?.rotationDegrees ?? 0) * (3.1415926535 / 180),
         child: Transform.flip(
           flipX: clip?.isFlippedHorizontally ?? false,
           child: SizedBox.expand(child: imageWidget),
@@ -226,7 +306,9 @@ class VideoPlayerViewport extends StatelessWidget {
     if (provider.videoController != null &&
         provider.videoController!.value.isInitialized) {
       return Transform.rotate(
-        angle: (clip?.rotationDegrees ?? 0) * (3.1415926535 / 180),
+        angle:
+            rotationRadians ??
+            (clip?.rotationDegrees ?? 0) * (3.1415926535 / 180),
         child: Transform.flip(
           flipX: clip?.isFlippedHorizontally ?? false,
           child: FittedBox(
@@ -328,15 +410,24 @@ class _InteractivePipOverlayState extends State<_InteractivePipOverlay> {
             lower.endsWith('.webp') ||
             lower.endsWith('.heic'));
 
-    final offsetMs = (widget.currentTimeMs - sticker.startOnTimelineMs).clamp(0, sticker.durationMs);
+    final offsetMs = (widget.currentTimeMs - sticker.startOnTimelineMs).clamp(
+      0,
+      sticker.durationMs,
+    );
     final kf = OverlayKeyframe.interpolate(sticker.keyframes, offsetMs);
     final curX = kf?.xPercent ?? sticker.xPercent;
     final curY = kf?.yPercent ?? sticker.yPercent;
     final curScale = kf?.scale ?? sticker.scale;
     final curRot = kf?.rotation ?? sticker.rotation;
 
-    final left = (curX * widget.canvasWidth).clamp(0.0, (widget.canvasWidth - 40).clamp(0.0, widget.canvasWidth));
-    final top = (curY * widget.canvasHeight).clamp(0.0, (widget.canvasHeight - 40).clamp(0.0, widget.canvasHeight));
+    final left = (curX * widget.canvasWidth).clamp(
+      0.0,
+      (widget.canvasWidth - 40).clamp(0.0, widget.canvasWidth),
+    );
+    final top = (curY * widget.canvasHeight).clamp(
+      0.0,
+      (widget.canvasHeight - 40).clamp(0.0, widget.canvasHeight),
+    );
 
     return Positioned(
       left: left,
@@ -357,8 +448,16 @@ class _InteractivePipOverlayState extends State<_InteractivePipOverlay> {
               },
               onPanUpdate: (details) {
                 setState(() {
-                  sticker.xPercent = (curX + details.delta.dx / widget.canvasWidth).clamp(0.0, 0.92);
-                  sticker.yPercent = (curY + details.delta.dy / widget.canvasHeight).clamp(0.0, 0.92);
+                  sticker.xPercent =
+                      (curX + details.delta.dx / widget.canvasWidth).clamp(
+                        0.0,
+                        0.92,
+                      );
+                  sticker.yPercent =
+                      (curY + details.delta.dy / widget.canvasHeight).clamp(
+                        0.0,
+                        0.92,
+                      );
                   sticker.scale = curScale;
                   sticker.rotation = curRot;
                   provider.recordAutoKeyframeIfPresent('sticker_${sticker.id}');
@@ -404,11 +503,17 @@ class _InteractivePipOverlayState extends State<_InteractivePipOverlay> {
                         ),
                       )
                     : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black87,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppTheme.primary, width: 1.5),
+                          border: Border.all(
+                            color: AppTheme.primary,
+                            width: 1.5,
+                          ),
                         ),
                         child: Text(
                           sticker.content,
@@ -438,8 +543,50 @@ class _InteractivePipOverlayState extends State<_InteractivePipOverlay> {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 1.2),
                     ),
-                    child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
+                    child: const Icon(
+                      Icons.close_rounded,
+                      size: 13,
+                      color: Colors.white,
+                    ),
                   ),
+                ),
+              ),
+
+            // Top-Right Keyframe ('+Key') handle when active — toggles keyframe on this PIP
+            if (isSelected)
+              Positioned(
+                top: -11,
+                right: -11,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: provider.playheadNotifier,
+                  builder: (context, _, __) {
+                    final hasKf = provider.hasKeyframeAtPlayhead;
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        provider.setActiveLayer('sticker_${sticker.id}');
+                        provider.toggleKeyframeAtPlayhead();
+                      },
+                      child: Container(
+                        width: 27,
+                        height: 27,
+                        decoration: BoxDecoration(
+                          color: hasKf
+                              ? AppTheme.amberHandle
+                              : AppTheme.surfaceElevated,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.2),
+                        ),
+                        child: Icon(
+                          hasKf
+                              ? Icons.diamond_rounded
+                              : Icons.diamond_outlined,
+                          size: 14,
+                          color: hasKf ? Colors.black : AppTheme.amberHandle,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
 
@@ -451,11 +598,16 @@ class _InteractivePipOverlayState extends State<_InteractivePipOverlay> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onPanStart: (details) {
-                    final box = _boxKey.currentContext?.findRenderObject() as RenderBox?;
+                    final box =
+                        _boxKey.currentContext?.findRenderObject()
+                            as RenderBox?;
                     if (box != null) {
-                      _transformCenter = box.localToGlobal(box.size.center(Offset.zero));
+                      _transformCenter = box.localToGlobal(
+                        box.size.center(Offset.zero),
+                      );
                     } else {
-                      _transformCenter = details.globalPosition - const Offset(50, 50);
+                      _transformCenter =
+                          details.globalPosition - const Offset(50, 50);
                     }
                     final vec = details.globalPosition - _transformCenter;
                     _startDist = vec.distance.clamp(10.0, 2000.0);
@@ -470,9 +622,13 @@ class _InteractivePipOverlayState extends State<_InteractivePipOverlay> {
                     setState(() {
                       sticker.xPercent = curX;
                       sticker.yPercent = curY;
-                      sticker.scale = (_startScale * (curDist / _startDist)).clamp(0.35, 3.5);
-                      sticker.rotation = _startRotation + (curAngle - _startAngle);
-                      provider.recordAutoKeyframeIfPresent('sticker_${sticker.id}');
+                      sticker.scale = (_startScale * (curDist / _startDist))
+                          .clamp(0.35, 3.5);
+                      sticker.rotation =
+                          _startRotation + (curAngle - _startAngle);
+                      provider.recordAutoKeyframeIfPresent(
+                        'sticker_${sticker.id}',
+                      );
                     });
                   },
                   onPanEnd: (_) => provider.saveCurrentProject(),
@@ -484,7 +640,11 @@ class _InteractivePipOverlayState extends State<_InteractivePipOverlay> {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 1.2),
                     ),
-                    child: const Icon(Icons.open_in_full_rounded, size: 12, color: Colors.white),
+                    child: const Icon(
+                      Icons.open_in_full_rounded,
+                      size: 12,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -568,13 +728,96 @@ class _PipVideoOverlayState extends State<_PipVideoOverlay> {
         width: 100,
         height: 100,
         child: Center(
-          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.cyan),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppTheme.cyan,
+          ),
         ),
       );
     }
     return AspectRatio(
       aspectRatio: ctrl.value.aspectRatio,
       child: VideoPlayer(ctrl),
+    );
+  }
+}
+
+class _MainContentGestureDetector extends StatefulWidget {
+  final EditorProvider provider;
+  final double canvasWidth;
+  final double canvasHeight;
+
+  const _MainContentGestureDetector({
+    required this.provider,
+    required this.canvasWidth,
+    required this.canvasHeight,
+  });
+
+  @override
+  State<_MainContentGestureDetector> createState() =>
+      _MainContentGestureDetectorState();
+}
+
+class _MainContentGestureDetectorState
+    extends State<_MainContentGestureDetector> {
+  double _startScale = 1.0;
+  double _startOffsetX = 0.0;
+  double _startOffsetY = 0.0;
+  int _startRotationDegrees = 0;
+  Offset _startFocalPoint = Offset.zero;
+
+  bool get _canTransformMain {
+    final p = widget.provider;
+    return p.activeLayerKey == null && p.selectedClip != null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = widget.provider;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () {
+        if (provider.activeLayerKey != null) {
+          provider.setActiveLayer(null);
+        } else {
+          provider.togglePlay();
+        }
+      },
+      onScaleStart: (details) {
+        final clip = provider.selectedClip;
+        if (clip == null) return;
+        _startScale = clip.transformScale;
+        _startOffsetX = clip.transformOffsetX;
+        _startOffsetY = clip.transformOffsetY;
+        _startRotationDegrees = clip.rotationDegrees;
+        _startFocalPoint = details.focalPoint;
+      },
+      onScaleUpdate: (details) {
+        if (!_canTransformMain) return;
+        final clip = provider.selectedClip;
+        if (clip == null) return;
+        setState(() {
+          clip.transformScale = (_startScale * details.scale).clamp(0.35, 4.0);
+          if (widget.canvasWidth > 0) {
+            clip.transformOffsetX =
+                (_startOffsetX +
+                        (details.focalPoint.dx - _startFocalPoint.dx) /
+                            widget.canvasWidth)
+                    .clamp(-0.9, 0.9);
+          }
+          if (widget.canvasHeight > 0) {
+            clip.transformOffsetY =
+                (_startOffsetY +
+                        (details.focalPoint.dy - _startFocalPoint.dy) /
+                            widget.canvasHeight)
+                    .clamp(-0.9, 0.9);
+          }
+          clip.rotationDegrees =
+              (_startRotationDegrees + details.rotation * 57.2957795).round();
+          provider.recordAutoKeyframeIfPresent('clip_${clip.id}');
+        });
+      },
+      onScaleEnd: (_) => provider.saveCurrentProject(),
     );
   }
 }

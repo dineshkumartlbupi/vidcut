@@ -26,7 +26,8 @@ class EditorProvider extends ChangeNotifier {
   int _currentTimeMs = 0;
   final ValueNotifier<int> playheadNotifier = ValueNotifier<int>(0);
   bool _isPlaying = false;
-  String _activeTool = 'none'; // 'none', 'trim', 'canvas', 'speed', 'filters', 'adjust', 'music', 'text', 'stickers', 'transition'
+  String _activeTool =
+      'none'; // 'none', 'trim', 'canvas', 'speed', 'filters', 'adjust', 'music', 'text', 'stickers', 'transition'
 
   VideoPlayerController? _videoController;
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -53,6 +54,7 @@ class EditorProvider extends ChangeNotifier {
     }
     return null;
   }
+
   bool get isPlaying => _isPlaying;
   String get activeTool => _activeTool;
   VideoPlayerController? get videoController => _videoController;
@@ -61,7 +63,8 @@ class EditorProvider extends ChangeNotifier {
 
   VideoClip? get selectedClip {
     if (_currentProject == null || _currentProject!.clips.isEmpty) return null;
-    if (_selectedClipIndex >= 0 && _selectedClipIndex < _currentProject!.clips.length) {
+    if (_selectedClipIndex >= 0 &&
+        _selectedClipIndex < _currentProject!.clips.length) {
       return _currentProject!.clips[_selectedClipIndex];
     }
     return _currentProject!.clips.first;
@@ -140,8 +143,13 @@ class EditorProvider extends ChangeNotifier {
     _isPlaying = true;
 
     final clip = selectedClip;
-    if (clip != null && !clip.isImage && _videoController != null && _videoController!.value.isInitialized) {
-      _videoController!.setVolume(clip.isMuted ? 0.0 : clip.volume.clamp(0.0, 1.0));
+    if (clip != null &&
+        !clip.isImage &&
+        _videoController != null &&
+        _videoController!.value.isInitialized) {
+      _videoController!.setVolume(
+        clip.isMuted ? 0.0 : clip.volume.clamp(0.0, 1.0),
+      );
       _videoController!.play();
     }
 
@@ -161,16 +169,17 @@ class EditorProvider extends ChangeNotifier {
     try {
       await _audioPlayer.setAudioContext(
         AudioContext(
-          android: AudioContextAndroid(
-            audioFocus: AndroidAudioFocus.none,
-          ),
+          android: AudioContextAndroid(audioFocus: AndroidAudioFocus.none),
         ),
       );
       await _audioPlayer.setVolume(track.volume.clamp(0.0, 1.0));
       final Source src = track.audioUrl.startsWith('http')
           ? UrlSource(track.audioUrl)
           : DeviceFileSource(track.audioUrl);
-      final offsetMs = (_currentTimeMs - track.startOnTimelineMs).clamp(0, track.durationMs);
+      final offsetMs = (_currentTimeMs - track.startOnTimelineMs).clamp(
+        0,
+        track.durationMs,
+      );
       await _audioPlayer.play(src, position: Duration(milliseconds: offsetMs));
     } catch (_) {}
   }
@@ -208,12 +217,19 @@ class EditorProvider extends ChangeNotifier {
     for (int i = 0; i < _selectedClipIndex; i++) {
       clipStartOnTimeline += _currentProject!.clips[i].effectiveDurationMs;
     }
-    final offsetInsideClip = (_currentTimeMs - clipStartOnTimeline).clamp(0, 3600000);
+    final offsetInsideClip = (_currentTimeMs - clipStartOnTimeline).clamp(
+      0,
+      3600000,
+    );
     final clip = selectedClip;
-    if (clip == null || clip.isImage || _videoController == null || !_videoController!.value.isInitialized) {
+    if (clip == null ||
+        clip.isImage ||
+        _videoController == null ||
+        !_videoController!.value.isInitialized) {
       return;
     }
-    final actualVideoMs = clip.trimStartMs + (offsetInsideClip * clip.speed).round();
+    final actualVideoMs =
+        clip.trimStartMs + (offsetInsideClip * clip.speed).round();
 
     if (_isSeekingVideo) {
       _pendingSeekMs = actualVideoMs;
@@ -222,17 +238,23 @@ class EditorProvider extends ChangeNotifier {
 
     _isSeekingVideo = true;
     _pendingSeekMs = null;
-    _videoController!.seekTo(Duration(milliseconds: actualVideoMs)).whenComplete(() {
-      _isSeekingVideo = false;
-      final nextMs = _pendingSeekMs;
-      _pendingSeekMs = null;
-      if (nextMs != null && _videoController != null && _videoController!.value.isInitialized) {
-        _isSeekingVideo = true;
-        _videoController!.seekTo(Duration(milliseconds: nextMs)).whenComplete(() {
+    _videoController!
+        .seekTo(Duration(milliseconds: actualVideoMs))
+        .whenComplete(() {
           _isSeekingVideo = false;
+          final nextMs = _pendingSeekMs;
+          _pendingSeekMs = null;
+          if (nextMs != null &&
+              _videoController != null &&
+              _videoController!.value.isInitialized) {
+            _isSeekingVideo = true;
+            _videoController!
+                .seekTo(Duration(milliseconds: nextMs))
+                .whenComplete(() {
+                  _isSeekingVideo = false;
+                });
+          }
         });
-      }
-    });
   }
 
   void seekTo(int ms) {
@@ -260,7 +282,8 @@ class EditorProvider extends ChangeNotifier {
     int accumulatedMs = 0;
     for (int i = 0; i < _currentProject!.clips.length; i++) {
       final clipDuration = _currentProject!.clips[i].effectiveDurationMs;
-      if (_currentTimeMs >= accumulatedMs && _currentTimeMs < accumulatedMs + clipDuration) {
+      if (_currentTimeMs >= accumulatedMs &&
+          _currentTimeMs < accumulatedMs + clipDuration) {
         if (_selectedClipIndex != i) {
           _selectedClipIndex = i;
           _initVideoForCurrentClip();
@@ -307,7 +330,8 @@ class EditorProvider extends ChangeNotifier {
       playheadNotifier.value = _currentTimeMs;
 
       // Throttle full tree rebuilds; playhead & time display listen to playheadNotifier at 60fps
-      if (_selectedClipIndex != prevClipIndex || (elapsedMs - lastNotifyMs) >= 100) {
+      if (_selectedClipIndex != prevClipIndex ||
+          (elapsedMs - lastNotifyMs) >= 100) {
         lastNotifyMs = elapsedMs;
         notifyListeners();
       }
@@ -357,11 +381,13 @@ class EditorProvider extends ChangeNotifier {
     if (key != null) {
       if (key.startsWith('audio_')) {
         final id = key.substring(6);
-        final idx = _currentProject?.audioTracks.indexWhere((a) => a.id == id) ?? -1;
+        final idx =
+            _currentProject?.audioTracks.indexWhere((a) => a.id == id) ?? -1;
         if (idx != -1) return _currentProject!.audioTracks[idx].isMuted;
       } else if (key.startsWith('sticker_')) {
         final id = key.substring(8);
-        final idx = _currentProject?.stickerLayers.indexWhere((s) => s.id == id) ?? -1;
+        final idx =
+            _currentProject?.stickerLayers.indexWhere((s) => s.id == id) ?? -1;
         if (idx != -1) return _currentProject!.stickerLayers[idx].isMuted;
       } else if (key.startsWith('text_')) {
         return false;
@@ -389,7 +415,8 @@ class EditorProvider extends ChangeNotifier {
     final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
     if (idx == -1) return;
     _recordHistory();
-    _currentProject!.stickerLayers[idx].isMuted = !_currentProject!.stickerLayers[idx].isMuted;
+    _currentProject!.stickerLayers[idx].isMuted =
+        !_currentProject!.stickerLayers[idx].isMuted;
     saveCurrentProject();
     notifyListeners();
   }
@@ -401,7 +428,9 @@ class EditorProvider extends ChangeNotifier {
     final clip = _currentProject!.clips[idx];
     clip.isMuted = !clip.isMuted;
     if (idx == _selectedClipIndex) {
-      _videoController?.setVolume(clip.isMuted ? 0.0 : clip.volume.clamp(0.0, 1.0));
+      _videoController?.setVolume(
+        clip.isMuted ? 0.0 : clip.volume.clamp(0.0, 1.0),
+      );
     }
     saveCurrentProject();
     notifyListeners();
@@ -423,7 +452,10 @@ class EditorProvider extends ChangeNotifier {
       _redoStack.add(jsonEncode(_currentProject!.toJson()));
       final previousState = _undoStack.removeLast();
       _currentProject = VideoProject.fromJson(jsonDecode(previousState));
-      _selectedClipIndex = _selectedClipIndex.clamp(0, (_currentProject!.clips.length - 1).clamp(0, 999));
+      _selectedClipIndex = _selectedClipIndex.clamp(
+        0,
+        (_currentProject!.clips.length - 1).clamp(0, 999),
+      );
       _initVideoForCurrentClip();
       saveCurrentProject();
       notifyListeners();
@@ -435,7 +467,10 @@ class EditorProvider extends ChangeNotifier {
       _undoStack.add(jsonEncode(_currentProject!.toJson()));
       final nextState = _redoStack.removeLast();
       _currentProject = VideoProject.fromJson(jsonDecode(nextState));
-      _selectedClipIndex = _selectedClipIndex.clamp(0, (_currentProject!.clips.length - 1).clamp(0, 999));
+      _selectedClipIndex = _selectedClipIndex.clamp(
+        0,
+        (_currentProject!.clips.length - 1).clamp(0, 999),
+      );
       _initVideoForCurrentClip();
       saveCurrentProject();
       notifyListeners();
@@ -541,7 +576,8 @@ class EditorProvider extends ChangeNotifier {
 
     int splitOffsetMs;
     // If the playhead is located inside this clip with at least 250ms on each side
-    if (offsetWithinClipMs >= 250 && offsetWithinClipMs <= effectiveDuration - 250) {
+    if (offsetWithinClipMs >= 250 &&
+        offsetWithinClipMs <= effectiveDuration - 250) {
       splitOffsetMs = (offsetWithinClipMs * clip.speed).round();
     } else {
       // Fallback to exact midpoint
@@ -558,6 +594,13 @@ class EditorProvider extends ChangeNotifier {
       trimStartMs: clip.trimStartMs + splitOffsetMs,
     );
 
+    final splitEffectiveMs = (splitOffsetMs / clip.speed).round();
+    clipA.keyframes.retainWhere((k) => k.offsetMs <= splitEffectiveMs);
+    clipB.keyframes = clipB.keyframes
+        .where((k) => k.offsetMs > splitEffectiveMs)
+        .map((k) => k.copyWith(offsetMs: k.offsetMs - splitEffectiveMs))
+        .toList();
+
     _currentProject!.clips.removeAt(_selectedClipIndex);
     _currentProject!.clips.insert(_selectedClipIndex, clipA);
     _currentProject!.clips.insert(_selectedClipIndex + 1, clipB);
@@ -567,18 +610,30 @@ class EditorProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateTrim(int clipIndex, int startMs, int endMs) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+  void snapshotHistory() {
     _recordHistory();
+  }
+
+  void updateTrim(
+    int clipIndex,
+    int startMs,
+    int endMs, {
+    bool save = true,
+    bool recordHistory = true,
+  }) {
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
+    if (recordHistory) _recordHistory();
     final clip = _currentProject!.clips[clipIndex];
     clip.trimStartMs = startMs.clamp(0, clip.durationMs);
     clip.trimEndMs = endMs.clamp(clip.trimStartMs + 200, clip.durationMs);
-    saveCurrentProject();
+    if (save) saveCurrentProject();
     notifyListeners();
   }
 
   void updateClipSpeed(int clipIndex, double speed) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
     _recordHistory();
     _currentProject!.clips[clipIndex].speed = speed;
     _videoController?.setPlaybackSpeed(speed.clamp(0.25, 4.0));
@@ -587,7 +642,8 @@ class EditorProvider extends ChangeNotifier {
   }
 
   void updateClipVolume(int clipIndex, double volume, bool isMuted) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
     final clip = _currentProject!.clips[clipIndex];
     clip.volume = volume;
     clip.isMuted = isMuted;
@@ -597,15 +653,22 @@ class EditorProvider extends ChangeNotifier {
   }
 
   void setClipFilter(int clipIndex, String filterId) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
     _recordHistory();
     _currentProject!.clips[clipIndex].filterId = filterId;
     saveCurrentProject();
     notifyListeners();
   }
 
-  void updateClipAdjustments(int clipIndex, {double? brightness, double? contrast, double? saturation}) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+  void updateClipAdjustments(
+    int clipIndex, {
+    double? brightness,
+    double? contrast,
+    double? saturation,
+  }) {
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
     _recordHistory();
     final clip = _currentProject!.clips[clipIndex];
     if (brightness != null) clip.brightness = brightness;
@@ -616,7 +679,8 @@ class EditorProvider extends ChangeNotifier {
   }
 
   void rotateClip(int clipIndex) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
     _recordHistory();
     final clip = _currentProject!.clips[clipIndex];
     clip.rotationDegrees = (clip.rotationDegrees + 90) % 360;
@@ -625,7 +689,8 @@ class EditorProvider extends ChangeNotifier {
   }
 
   void flipClip(int clipIndex) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
     _recordHistory();
     final clip = _currentProject!.clips[clipIndex];
     clip.isFlippedHorizontally = !clip.isFlippedHorizontally;
@@ -634,7 +699,8 @@ class EditorProvider extends ChangeNotifier {
   }
 
   void setTransition(int clipIndex, VideoTransitionType transition) {
-    if (_currentProject == null || clipIndex >= _currentProject!.clips.length) return;
+    if (_currentProject == null || clipIndex >= _currentProject!.clips.length)
+      return;
     _recordHistory();
     _currentProject!.clips[clipIndex].transition = transition;
     saveCurrentProject();
@@ -657,25 +723,36 @@ class EditorProvider extends ChangeNotifier {
     _recordHistory();
     final clip = _currentProject!.clips[idx];
     final originalStart = clip.trimStartMs;
-    clip.trimStartMs = (clip.durationMs - clip.trimEndMs).clamp(0, clip.durationMs);
-    clip.trimEndMs = (clip.durationMs - originalStart).clamp(clip.trimStartMs + 200, clip.durationMs);
+    clip.trimStartMs = (clip.durationMs - clip.trimEndMs).clamp(
+      0,
+      clip.durationMs,
+    );
+    clip.trimEndMs = (clip.durationMs - originalStart).clamp(
+      clip.trimStartMs + 200,
+      clip.durationMs,
+    );
     saveCurrentProject();
     notifyListeners();
   }
 
-  Future<bool> extractAndAddAudioFromVideo(String videoPath, [String? title]) async {
+  Future<bool> extractAndAddAudioFromVideo(
+    String videoPath, [
+    String? title,
+  ]) async {
     if (_currentProject == null) return false;
     try {
       final cacheDir = await getTemporaryDirectory();
       final id = const Uuid().v4();
       final outputPath = '${cacheDir.path}/extracted_${id}.m4a';
       const platform = MethodChannel('com.vidcut.videoeditor/media_engine');
-      final resultPath = await platform.invokeMethod<String>('extractAudioFromVideo', {
-        'videoPath': videoPath,
-        'outputPath': outputPath,
-      });
+      final resultPath = await platform.invokeMethod<String>(
+        'extractAudioFromVideo',
+        {'videoPath': videoPath, 'outputPath': outputPath},
+      );
 
-      if (resultPath != null && await File(resultPath).exists() && await File(resultPath).length() > 0) {
+      if (resultPath != null &&
+          await File(resultPath).exists() &&
+          await File(resultPath).length() > 0) {
         final track = AudioTrack(
           id: id,
           title: title ?? 'Extracted Audio',
@@ -802,7 +879,12 @@ class EditorProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void trimOverlayLayer(String key, int newStartMs, int newDurationMs, {bool save = false}) {
+  void trimOverlayLayer(
+    String key,
+    int newStartMs,
+    int newDurationMs, {
+    bool save = false,
+  }) {
     if (_currentProject == null) return;
     final clampedStart = newStartMs < 0 ? 0 : newStartMs;
     final clampedDur = newDurationMs < 400 ? 400 : newDurationMs;
@@ -850,7 +932,8 @@ class EditorProvider extends ChangeNotifier {
       if (idx == -1) return false;
       final track = _currentProject!.audioTracks[idx];
       final endMs = track.startOnTimelineMs + track.durationMs;
-      if (_currentTimeMs <= track.startOnTimelineMs + 300 || _currentTimeMs >= endMs - 300) {
+      if (_currentTimeMs <= track.startOnTimelineMs + 300 ||
+          _currentTimeMs >= endMs - 300) {
         return false;
       }
       _recordHistory();
@@ -874,7 +957,8 @@ class EditorProvider extends ChangeNotifier {
       if (idx == -1) return false;
       final layer = _currentProject!.textLayers[idx];
       final endMs = layer.startOnTimelineMs + layer.durationMs;
-      if (_currentTimeMs <= layer.startOnTimelineMs + 300 || _currentTimeMs >= endMs - 300) {
+      if (_currentTimeMs <= layer.startOnTimelineMs + 300 ||
+          _currentTimeMs >= endMs - 300) {
         return false;
       }
       _recordHistory();
@@ -897,7 +981,8 @@ class EditorProvider extends ChangeNotifier {
       if (idx == -1) return false;
       final layer = _currentProject!.stickerLayers[idx];
       final endMs = layer.startOnTimelineMs + layer.durationMs;
-      if (_currentTimeMs <= layer.startOnTimelineMs + 300 || _currentTimeMs >= endMs - 300) {
+      if (_currentTimeMs <= layer.startOnTimelineMs + 300 ||
+          _currentTimeMs >= endMs - 300) {
         return false;
       }
       _recordHistory();
@@ -918,34 +1003,78 @@ class EditorProvider extends ChangeNotifier {
     return false;
   }
 
-  bool get canKeyframeActiveLayer {
+  String? get _keyframeTargetKey {
     final key = _activeLayerKey;
-    return key != null && (key.startsWith('sticker_') || key.startsWith('text_'));
+    if (key != null &&
+        (key.startsWith('sticker_') || key.startsWith('text_'))) {
+      return key;
+    }
+    if (key != null) return null;
+    if (_currentProject == null ||
+        _selectedClipIndex < 0 ||
+        _selectedClipIndex >= _currentProject!.clips.length) {
+      return null;
+    }
+    return 'clip_${_currentProject!.clips[_selectedClipIndex].id}';
+  }
+
+  int _clipStartOnTimelineMs(int index) {
+    var start = 0;
+    for (var i = 0; i < index && i < _currentProject!.clips.length; i++) {
+      start += _currentProject!.clips[i].effectiveDurationMs;
+    }
+    return start;
+  }
+
+  bool get canKeyframeActiveLayer {
+    return _keyframeTargetKey != null;
   }
 
   bool get hasKeyframeAtPlayhead {
-    final key = _activeLayerKey;
+    final key = _keyframeTargetKey;
     if (key == null || _currentProject == null) return false;
     if (key.startsWith('sticker_')) {
       final id = key.substring(8);
       final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
       if (idx == -1) return false;
       final layer = _currentProject!.stickerLayers[idx];
-      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(
+        0,
+        layer.durationMs,
+      );
       return layer.keyframes.any((k) => (k.offsetMs - offset).abs() <= 200);
     } else if (key.startsWith('text_')) {
       final id = key.substring(5);
       final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
       if (idx == -1) return false;
       final layer = _currentProject!.textLayers[idx];
-      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(
+        0,
+        layer.durationMs,
+      );
       return layer.keyframes.any((k) => (k.offsetMs - offset).abs() <= 200);
+    } else if (key.startsWith('clip_')) {
+      final idx = _currentProject!.clips.indexWhere(
+        (c) => c.id == key.substring(5),
+      );
+      if (idx == -1) return false;
+      final clip = _currentProject!.clips[idx];
+      final start = _clipStartOnTimelineMs(idx);
+      if (_currentTimeMs < start ||
+          _currentTimeMs > start + clip.effectiveDurationMs) {
+        return false;
+      }
+      final offset = (_currentTimeMs - start).clamp(
+        0,
+        clip.effectiveDurationMs,
+      );
+      return clip.keyframes.any((k) => (k.offsetMs - offset).abs() <= 200);
     }
     return false;
   }
 
   void toggleKeyframeAtPlayhead() {
-    final key = _activeLayerKey;
+    final key = _keyframeTargetKey;
     if (key == null || _currentProject == null) return;
 
     if (key.startsWith('sticker_')) {
@@ -953,9 +1082,14 @@ class EditorProvider extends ChangeNotifier {
       final idx = _currentProject!.stickerLayers.indexWhere((s) => s.id == id);
       if (idx == -1) return;
       final layer = _currentProject!.stickerLayers[idx];
-      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(
+        0,
+        layer.durationMs,
+      );
       _recordHistory();
-      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      final existingIdx = layer.keyframes.indexWhere(
+        (k) => (k.offsetMs - offset).abs() <= 200,
+      );
       if (existingIdx != -1) {
         layer.keyframes.removeAt(existingIdx);
       } else {
@@ -978,9 +1112,14 @@ class EditorProvider extends ChangeNotifier {
       final idx = _currentProject!.textLayers.indexWhere((t) => t.id == id);
       if (idx == -1) return;
       final layer = _currentProject!.textLayers[idx];
-      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(
+        0,
+        layer.durationMs,
+      );
       _recordHistory();
-      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      final existingIdx = layer.keyframes.indexWhere(
+        (k) => (k.offsetMs - offset).abs() <= 200,
+      );
       if (existingIdx != -1) {
         layer.keyframes.removeAt(existingIdx);
       } else {
@@ -996,6 +1135,42 @@ class EditorProvider extends ChangeNotifier {
       }
       saveCurrentProject();
       notifyListeners();
+    } else if (key.startsWith('clip_')) {
+      final idx = _currentProject!.clips.indexWhere(
+        (c) => c.id == key.substring(5),
+      );
+      if (idx == -1) return;
+      final clip = _currentProject!.clips[idx];
+      final start = _clipStartOnTimelineMs(idx);
+      if (_currentTimeMs < start ||
+          _currentTimeMs > start + clip.effectiveDurationMs) {
+        return;
+      }
+      final offset = (_currentTimeMs - start).clamp(
+        0,
+        clip.effectiveDurationMs,
+      );
+      _recordHistory();
+      final existingIdx = clip.keyframes.indexWhere(
+        (k) => (k.offsetMs - offset).abs() <= 200,
+      );
+      if (existingIdx != -1) {
+        clip.keyframes.removeAt(existingIdx);
+      } else {
+        final interp = OverlayKeyframe.interpolate(clip.keyframes, offset);
+        clip.keyframes.add(
+          OverlayKeyframe(
+            offsetMs: offset,
+            xPercent: interp?.xPercent ?? clip.transformOffsetX,
+            yPercent: interp?.yPercent ?? clip.transformOffsetY,
+            scale: interp?.scale ?? clip.transformScale,
+            rotation: interp?.rotation ?? clip.rotationDegrees * 0.0174532925,
+          ),
+        );
+        clip.keyframes.sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
+      }
+      saveCurrentProject();
+      notifyListeners();
     }
   }
 
@@ -1007,8 +1182,13 @@ class EditorProvider extends ChangeNotifier {
       if (idx == -1) return;
       final layer = _currentProject!.stickerLayers[idx];
       if (layer.keyframes.isEmpty) return;
-      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
-      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(
+        0,
+        layer.durationMs,
+      );
+      final existingIdx = layer.keyframes.indexWhere(
+        (k) => (k.offsetMs - offset).abs() <= 200,
+      );
       if (existingIdx != -1) {
         layer.keyframes[existingIdx]
           ..xPercent = layer.xPercent
@@ -1034,8 +1214,13 @@ class EditorProvider extends ChangeNotifier {
       if (idx == -1) return;
       final layer = _currentProject!.textLayers[idx];
       if (layer.keyframes.isEmpty) return;
-      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(0, layer.durationMs);
-      final existingIdx = layer.keyframes.indexWhere((k) => (k.offsetMs - offset).abs() <= 200);
+      final offset = (_currentTimeMs - layer.startOnTimelineMs).clamp(
+        0,
+        layer.durationMs,
+      );
+      final existingIdx = layer.keyframes.indexWhere(
+        (k) => (k.offsetMs - offset).abs() <= 200,
+      );
       if (existingIdx != -1) {
         layer.keyframes[existingIdx]
           ..xPercent = layer.xPercent
@@ -1049,6 +1234,45 @@ class EditorProvider extends ChangeNotifier {
           ),
         );
         layer.keyframes.sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
+      }
+      notifyListeners();
+    } else if (key.startsWith('clip_')) {
+      final idx = _currentProject!.clips.indexWhere(
+        (c) => c.id == key.substring(5),
+      );
+      if (idx == -1) return;
+      final clip = _currentProject!.clips[idx];
+      final start = _clipStartOnTimelineMs(idx);
+      if (_currentTimeMs < start ||
+          _currentTimeMs > start + clip.effectiveDurationMs) {
+        return;
+      }
+      final offset = (_currentTimeMs - start).clamp(
+        0,
+        clip.effectiveDurationMs,
+      );
+      if (clip.keyframes.isNotEmpty) {
+        final existingIdx = clip.keyframes.indexWhere(
+          (k) => (k.offsetMs - offset).abs() <= 200,
+        );
+        if (existingIdx != -1) {
+          clip.keyframes[existingIdx]
+            ..xPercent = clip.transformOffsetX
+            ..yPercent = clip.transformOffsetY
+            ..scale = clip.transformScale
+            ..rotation = clip.rotationDegrees * 0.0174532925;
+        } else {
+          clip.keyframes.add(
+            OverlayKeyframe(
+              offsetMs: offset,
+              xPercent: clip.transformOffsetX,
+              yPercent: clip.transformOffsetY,
+              scale: clip.transformScale,
+              rotation: clip.rotationDegrees * 0.0174532925,
+            ),
+          );
+          clip.keyframes.sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
+        }
       }
       notifyListeners();
     }

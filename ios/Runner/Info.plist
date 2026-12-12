@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Klypzo uses the camera to record videos and take photos that you can edit in the app.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Klypzo uses the microphone to record sound along with videos captured in the app.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

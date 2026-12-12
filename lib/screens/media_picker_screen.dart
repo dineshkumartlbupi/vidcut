@@ -386,7 +386,7 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
             icon: const Icon(Icons.more_vert_rounded, size: 20, color: Colors.white70),
             color: AppTheme.surfaceElevated,
             onSelected: (value) {
-              if (value == 'camera') _recordCameraVideo(context);
+              if (value == 'camera') _captureFromCamera(video: true);
               if (value == 'system') _pickSystemMedia();
               if (value == 'refresh') _loadGalleryMedia();
             },
@@ -437,9 +437,10 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
                             mainAxisSpacing: 2,
                             childAspectRatio: 1.0,
                           ),
-                          itemCount: items.length,
+                          itemCount: items.length + 1,
                           itemBuilder: (context, index) {
-                            final item = items[index];
+                            if (index == 0) return _buildCameraTile();
+                            final item = items[index - 1];
                             if (item.isVideo) _ensureVideoThumbnail(item);
                             return _buildGalleryTile(item);
                           },
@@ -546,6 +547,118 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  String get _cameraActionLabel {
+    if (_recentFilterIndex == 1) return 'Take Photo with Camera';
+    if (_recentFilterIndex == 2) return 'Open Camera';
+    return 'Record Video with Camera';
+  }
+
+  void _onCameraTileTap() {
+    if (_recentFilterIndex == 1) {
+      _captureFromCamera(video: false);
+    } else if (_recentFilterIndex == 2) {
+      _showCameraSourceSheet();
+    } else {
+      _captureFromCamera(video: true);
+    }
+  }
+
+  Widget _buildCameraTile() {
+    final isPhotoTab = _recentFilterIndex == 1;
+    final isAllTab = _recentFilterIndex == 2;
+    return GestureDetector(
+      onTap: _onCameraTileTap,
+      child: Container(
+        color: AppTheme.surfaceCard,
+        foregroundDecoration: BoxDecoration(
+          border: Border.all(color: AppTheme.primary.withOpacity(0.55), width: 1.2),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  isPhotoTab ? Icons.photo_camera_rounded : Icons.videocam_rounded,
+                  size: 30,
+                  color: AppTheme.primaryLight,
+                ),
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Camera',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              isPhotoTab
+                  ? 'Take Photo'
+                  : isAllTab
+                      ? 'Video • Photo'
+                      : 'Record Video',
+              style: const TextStyle(fontSize: 9.5, color: AppTheme.textMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showCameraSourceSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Record with Camera',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                ListTile(
+                  leading: const Icon(Icons.videocam_rounded, color: AppTheme.primaryLight),
+                  title: const Text('Record Video', style: TextStyle(color: Colors.white, fontSize: 13.5)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _captureFromCamera(video: true);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_rounded, color: AppTheme.primaryLight),
+                  title: const Text('Take Photo', style: TextStyle(color: Colors.white, fontSize: 13.5)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _captureFromCamera(video: false);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -826,6 +939,10 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
               onPressed: _pickSystemMedia,
               child: const Text('Or Open System Picker', style: TextStyle(color: AppTheme.cyan, fontSize: 12)),
             ),
+            TextButton(
+              onPressed: _onCameraTileTap,
+              child: Text(_cameraActionLabel, style: const TextStyle(color: AppTheme.cyan, fontSize: 12)),
+            ),
           ],
         ),
       ),
@@ -847,6 +964,10 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
           TextButton(
             onPressed: _pickSystemMedia,
             child: const Text('Pick from System Gallery', style: TextStyle(color: AppTheme.cyan, fontSize: 12)),
+          ),
+          TextButton(
+            onPressed: _onCameraTileTap,
+            child: Text(_cameraActionLabel, style: const TextStyle(color: AppTheme.cyan, fontSize: 12)),
           ),
         ],
       ),
@@ -965,35 +1086,43 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
     } catch (_) {}
   }
 
-  Future<void> _recordCameraVideo(BuildContext context) async {
+  Future<void> _captureFromCamera({required bool video}) async {
     try {
-      final XFile? file = await _picker.pickVideo(source: ImageSource.camera);
-      if (file != null && mounted) {
-        final clip = VideoClip(
-          id: const Uuid().v4(),
-          path: file.path,
-          isRemote: false,
-          title: 'Camera Recording',
-          durationMs: 10000,
+      final XFile? file = video
+          ? await _picker.pickVideo(source: ImageSource.camera)
+          : await _picker.pickImage(source: ImageSource.camera);
+      if (file == null || !mounted) return;
+      final clip = VideoClip(
+        id: const Uuid().v4(),
+        path: file.path,
+        isRemote: false,
+        title: video ? 'Camera Recording' : 'Camera Photo',
+        thumbnailUrl: video ? '' : file.path,
+        durationMs: video ? 10000 : 3000,
+      );
+      final provider = context.read<EditorProvider>();
+      if (widget.isAddingToCurrentProject) {
+        provider.addClips([clip]);
+        Navigator.pop(context);
+      } else {
+        await provider.createNewProject(
+          name: 'Camera Project',
+          ratio: _selectedRatio,
+          initialClips: [clip],
         );
-        final provider = context.read<EditorProvider>();
-        if (widget.isAddingToCurrentProject) {
-          provider.addClips([clip]);
-          Navigator.pop(context);
-        } else {
-          await provider.createNewProject(
-            name: 'Camera Project',
-            ratio: _selectedRatio,
-            initialClips: [clip],
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const EditorScreen()),
           );
-          if (mounted) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => const EditorScreen()),
-            );
-          }
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not open camera')));
+      }
+    }
   }
 }

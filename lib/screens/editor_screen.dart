@@ -265,7 +265,10 @@ class EditorScreen extends StatelessWidget {
                       return GestureDetector(
                         onTap: provider.toggleKeyframeAtPlayhead,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
                           margin: const EdgeInsets.only(right: 8),
                           decoration: BoxDecoration(
                             color: hasKf
@@ -273,24 +276,32 @@ class EditorScreen extends StatelessWidget {
                                 : AppTheme.surfaceCard,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: hasKf ? AppTheme.amberHandle : AppTheme.stroke,
+                              color: hasKf
+                                  ? AppTheme.amberHandle
+                                  : AppTheme.stroke,
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                hasKf ? Icons.diamond_rounded : Icons.diamond_outlined,
-                                size: 13,
-                                color: hasKf ? AppTheme.amberHandle : Colors.white,
+                                hasKf
+                                    ? Icons.diamond_rounded
+                                    : Icons.diamond_outlined,
+                                size: 15,
+                                color: hasKf
+                                    ? AppTheme.amberHandle
+                                    : Colors.white,
                               ),
                               const SizedBox(width: 3),
                               Text(
                                 hasKf ? '-Key' : '+Key',
                                 style: TextStyle(
-                                  fontSize: 9.5,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
-                                  color: hasKf ? AppTheme.amberHandle : Colors.white,
+                                  color: hasKf
+                                      ? AppTheme.amberHandle
+                                      : Colors.white,
                                 ),
                               ),
                             ],
@@ -303,7 +314,10 @@ class EditorScreen extends StatelessWidget {
                 GestureDetector(
                   onTap: () => provider.setActiveTool('canvas'),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
                     child: Icon(
                       provider.currentProject?.aspectRatio.icon ??
                           Icons.crop_free_rounded,
@@ -407,7 +421,8 @@ class EditorScreen extends StatelessWidget {
               } else if (toolId == 'split') {
                 provider.splitActiveLayerAtPlayhead();
               } else if (toolId == 'delete') {
-                final canDelete = provider.activeLayerKey != null ||
+                final canDelete =
+                    provider.activeLayerKey != null ||
                     provider.selectedAudioTrack != null ||
                     provider.selectedClipIndex > 0;
                 if (canDelete) {
@@ -638,11 +653,16 @@ class EditorScreen extends StatelessWidget {
                   Expanded(
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.photo_library_rounded, size: 18),
-                      label: const Text('Photo PIP', style: TextStyle(fontSize: 13)),
+                      label: const Text(
+                        'Photo PIP',
+                        style: TextStyle(fontSize: 13),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       onPressed: () => Navigator.pop(ctx, 'photo'),
                     ),
@@ -651,12 +671,17 @@ class EditorScreen extends StatelessWidget {
                   Expanded(
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.videocam_rounded, size: 18),
-                      label: const Text('Video PIP', style: TextStyle(fontSize: 13)),
+                      label: const Text(
+                        'Video PIP',
+                        style: TextStyle(fontSize: 13),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.cyan,
                         foregroundColor: Colors.black,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       onPressed: () => Navigator.pop(ctx, 'video'),
                     ),

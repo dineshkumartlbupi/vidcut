@@ -135,14 +135,117 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildQuickActionCard({
+    required String imageUrl,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Ink(
+          height: 64,
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceCard,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.stroke),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CachedNetworkImage(
+                  imageUrl: imageUrl,
+                  fit: BoxFit.cover,
+                  placeholder: (_, __) => const SizedBox.shrink(),
+                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black.withOpacity(0.82),
+                        Colors.black.withOpacity(0.45),
+                      ],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: iconColor.withOpacity(0.22),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: iconColor.withOpacity(0.55)),
+                        ),
+                        child: Icon(icon, size: 16, color: iconColor),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                title,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                subtitle,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildNewProjectHero(BuildContext context, EditorProvider provider) {
     return Column(
       children: [
-        // Primary New Project card (CapCut / VN style)
+        // Primary New Project card (CapCut / VN style) — premium hero card
         Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             onTap: () {
               Navigator.push(
                 context,
@@ -150,52 +253,133 @@ class HomeScreen extends StatelessWidget {
               );
             },
             child: Ink(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF7C3AED), Color(0xFF5B21B6)],
+                  colors: [Color(0xFF8B5CF6), Color(0xFF7C3AED), Color(0xFFC026D3)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withOpacity(0.12)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.18),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white.withOpacity(0.22)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF7C3AED).withOpacity(0.3),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'New Project',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Opacity(
+                        opacity: 0.5,
+                        child: CachedNetworkImage(
+                          imageUrl:
+                              'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=900&q=80&auto=format&fit=crop',
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => const SizedBox.shrink(),
+                          errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              const Color(0xFF8B5CF6).withOpacity(0.66),
+                              const Color(0xFF7C3AED).withOpacity(0.74),
+                              const Color(0xFFC026D3).withOpacity(0.8),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
                         ),
-                        SizedBox(height: 1),
-                        Text(
-                          'Edit videos, photos & reels',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: Colors.white70),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white70),
-                ],
+                    Positioned(
+                      top: -28,
+                      right: -12,
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.07),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: -36,
+                      right: 54,
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.04),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: Colors.white.withOpacity(0.28)),
+                            ),
+                            child: const Icon(Icons.add_rounded, size: 26, color: Colors.white),
+                          ),
+                          const SizedBox(width: 13),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'New Project',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Edit videos, photos & reels',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            width: 35,
+                            height: 35,
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 18,
+                              color: Color(0xFF7C3AED),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -205,84 +389,36 @@ class HomeScreen extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(11),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
-                    );
-                  },
-                  child: Ink(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceCard,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.stroke),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.photo_library_outlined, size: 15, color: AppTheme.pinkNeon),
-                          SizedBox(width: 6),
-                          Text(
-                            'Photos to Reel',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              child: _buildQuickActionCard(
+                imageUrl:
+                    'https://images.unsplash.com/photo-1471341971476-ae15ff5dd4ea?w=600&q=80&auto=format&fit=crop',
+                icon: Icons.photo_library_outlined,
+                iconColor: AppTheme.pinkNeon,
+                title: 'Photos to Reel',
+                subtitle: 'Turn photos into reel',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
+                  );
+                },
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(11),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
-                    );
-                  },
-                  child: Ink(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceCard,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.stroke),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.audiotrack_outlined, size: 15, color: AppTheme.cyan),
-                          SizedBox(width: 6),
-                          Text(
-                            'Extract Audio',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              child: _buildQuickActionCard(
+                imageUrl:
+                    'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&q=80&auto=format&fit=crop',
+                icon: Icons.audiotrack_outlined,
+                iconColor: AppTheme.cyan,
+                title: 'Extract Audio',
+                subtitle: 'Pull audio from video',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MediaPickerScreen()),
+                  );
+                },
               ),
             ),
           ],
@@ -293,14 +429,39 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildQuickToolsRow(BuildContext context, EditorProvider provider) {
     final tools = [
-      {'icon': Icons.content_cut_rounded, 'name': 'Trim Video', 'color': AppTheme.amberHandle},
-      {'icon': Icons.speed_rounded, 'name': 'Slow-Mo', 'color': AppTheme.cyan},
-      {'icon': Icons.auto_fix_high_rounded, 'name': 'Color Filters', 'color': AppTheme.primaryLight},
-      {'icon': Icons.audiotrack_rounded, 'name': 'Music & SFX', 'color': AppTheme.emeraldGreen},
+      {
+        'icon': Icons.content_cut_rounded,
+        'name': 'Trim Video',
+        'color': AppTheme.amberHandle,
+        'image':
+            'https://images.unsplash.com/photo-1485846234645-a62644f84728?w=500&q=80&auto=format&fit=crop',
+      },
+      {
+        'icon': Icons.speed_rounded,
+        'name': 'Slow-Mo',
+        'color': AppTheme.cyan,
+        'image':
+            'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=500&q=80&auto=format&fit=crop',
+      },
+      {
+        'icon': Icons.auto_fix_high_rounded,
+        'name': 'Color Filters',
+        'color': AppTheme.primaryLight,
+        'image':
+            'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=500&q=80&auto=format&fit=crop',
+      },
+      {
+        'icon': Icons.audiotrack_rounded,
+        'name': 'Music & SFX',
+        'color': AppTheme.emeraldGreen,
+        'image':
+            'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80&auto=format&fit=crop',
+      },
     ];
 
     return Row(
       children: tools.map((tool) {
+        final toolColor = tool['color'] as Color;
         return Expanded(
           child: GestureDetector(
             onTap: () {
@@ -311,22 +472,67 @@ class HomeScreen extends StatelessWidget {
             },
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 3),
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              height: 74,
               decoration: BoxDecoration(
                 color: AppTheme.surfaceCard,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppTheme.stroke),
               ),
-              child: Column(
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Icon(tool['icon'] as IconData, color: tool['color'] as Color, size: 17),
-                  const SizedBox(height: 4),
-                  Text(
-                    tool['name'] as String,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: Colors.white),
+                  CachedNetworkImage(
+                    imageUrl: tool['image'] as String,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => const SizedBox.shrink(),
+                    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.black.withOpacity(0.38),
+                          Colors.black.withOpacity(0.82),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: toolColor.withOpacity(0.25),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: toolColor.withOpacity(0.55)),
+                          ),
+                          child: Icon(
+                            tool['icon'] as IconData,
+                            color: toolColor,
+                            size: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          tool['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -339,7 +545,7 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildStockClipsCarousel(BuildContext context, EditorProvider provider) {
     return SizedBox(
-      height: 76,
+      height: 86,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -363,14 +569,21 @@ class HomeScreen extends StatelessWidget {
               }
             },
             child: Container(
-              width: 96,
-              margin: const EdgeInsets.only(right: 7),
+              width: 102,
+              margin: const EdgeInsets.only(right: 9),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.stroke),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white.withOpacity(0.16)),
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
@@ -379,35 +592,72 @@ class HomeScreen extends StatelessWidget {
                   CachedNetworkImage(
                     imageUrl: clip.thumbnailUrl,
                     fit: BoxFit.cover,
+                    placeholder: (_, __) =>
+                        Container(color: AppTheme.surfaceCard),
+                    errorWidget: (_, __, ___) => Container(
+                      color: AppTheme.surfaceCard,
+                      child: const Center(
+                        child: Icon(
+                          Icons.movie_outlined,
+                          color: Colors.white24,
+                          size: 22,
+                        ),
+                      ),
+                    ),
                   ),
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.transparent, Colors.black.withOpacity(0.85)],
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withOpacity(0.45),
+                          Colors.black.withOpacity(0.92),
+                        ],
+                        stops: const [0, 0.55, 1],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: 5,
-                    left: 5,
+                  Center(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                      width: 27,
+                      height: 27,
                       decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(4),
+                        color: Colors.white.withOpacity(0.92),
+                        shape: BoxShape.circle,
                       ),
-                      child: Text(
-                        clip.category,
-                        style: const TextStyle(color: AppTheme.cyan, fontSize: 7.5, fontWeight: FontWeight.bold),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        size: 16,
+                        color: Colors.black,
                       ),
                     ),
                   ),
                   Positioned(
-                    bottom: 5,
-                    left: 5,
-                    right: 5,
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withOpacity(0.88),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        clip.category.toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 6,
+                    left: 7,
+                    right: 7,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -415,11 +665,18 @@ class HomeScreen extends StatelessWidget {
                           clip.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
-                        Text(
-                          clip.durationStr,
-                          style: const TextStyle(fontSize: 8.5, color: AppTheme.textMuted),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(Icons.schedule_rounded, size: 9, color: Colors.white70),
+                            const SizedBox(width: 3),
+                            Text(
+                              clip.durationStr,
+                              style: const TextStyle(fontSize: 9, color: Colors.white70),
+                            ),
+                          ],
                         ),
                       ],
                     ),
